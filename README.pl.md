@@ -101,6 +101,9 @@ W tym repozytorium nie ma oprogramowania MERY-400, poza przykładem w `software/
 - `make -C sim obj_sys/test_sys`, a potem z głównego folderu
   `sim/obj_sys/test_sys -bin software/hello.bin -ms 150 -type "Hello" -ms 30 -shot screen.ppm`
   uruchamia całą maszynę z terminalem i klawiaturą i zapisuje ekran.
+- `sim/compare_em400.py em400 software/hello.bin "tekst"` uruchamia program w emulatorze
+  [em400](https://github.com/jakubfi/em400) i w symulowanym rdzeniu, wpisuje w obu ten sam tekst i porównuje
+  to, co wypisują.
 
 ## Licencja i podziękowania
 

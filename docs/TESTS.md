@@ -48,6 +48,7 @@ machine has not been checked here, and the CPU was left as its author wrote it.
 feeds it PS/2 key codes and saves the picture. Checked this way:
 
 - `software/hello.bin` loaded through the program port: greeting, prompt, echo of typed text;
+- the same program in em400 1.0.1 (`sim/compare_em400.py`): both print the same bytes;
 - the echo program from the mera400-asm collection on device 15:0;
 - panel keys from the keyboard: hex digits into the data keys, the register selector, F1;
 - "Boot from floppy 0" with the manufacturer's test floppy `tp-t8k.img`: 189 sectors go to memory through

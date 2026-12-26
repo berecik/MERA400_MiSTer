@@ -99,6 +99,9 @@ No MERA-400 software is in this repository, except the example in `software/`.
 - `make -C sim obj_sys/test_sys`, then from the main folder
   `sim/obj_sys/test_sys -bin software/hello.bin -ms 150 -type "Hello" -ms 30 -shot screen.ppm`
   runs the whole machine with terminal and keyboard and saves the screen.
+- `sim/compare_em400.py em400 software/hello.bin "text"` runs a program in the
+  [em400](https://github.com/jakubfi/em400) emulator and in the simulated core, types the same text into both
+  and compares what they print.
 
 ## Licence and credits
 

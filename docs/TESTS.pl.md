@@ -49,6 +49,7 @@ zgodne z prawdziwą maszyną, a procesor został taki, jak napisał go autor.
 zegara, podaje jej kody klawiszy PS/2 i zapisuje obraz. Sprawdzono w ten sposób:
 
 - `software/hello.bin` załadowany przez port programu: powitanie, znak zachęty, echo pisanego tekstu;
+- ten sam program w em400 1.0.1 (`sim/compare_em400.py`): oba wypisują te same bajty;
 - program echo ze zbioru mera400-asm na urządzeniu 15:0;
 - klucze pulpitu z klawiatury: cyfry szesnastkowe na klucze danych, przełącznik rejestrów, F1;
 - "Boot from floppy 0" z fabryczną dyskietką testową `tp-t8k.img`: 189 sektorów trafia do pamięci przez BIN,
