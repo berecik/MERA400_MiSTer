@@ -1,0 +1,11 @@
+# third-party repositories and source material stay outside the repository
+/zrodla/
+/build/
+db/
+incremental_db/
+output_files/
+sim/obj_*/
+build_id.v
+jtag.cdf
+__pycache__/
+*.bak
