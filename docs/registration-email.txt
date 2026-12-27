@@ -23,7 +23,7 @@ Winchester disk (a file copied in CROOK-5) was checked there too, by comparing t
 Not checked on the real MiSTer: other CROOK-5 programs, a physical keyboard (the keys were typed by a
 script), analogue video.
 
-Release: releases/MERA400_20261227.rbf (Quartus 17.0.2, timing met).
+Release: releases/MERA400_20261228.rbf (Quartus 17.0.2, timing met).
 Downloader database: https://raw.githubusercontent.com/berecik/MERA400_MiSTer/main/db.json
 
 Notes for the review:

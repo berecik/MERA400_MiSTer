@@ -15,7 +15,7 @@
 | Winchester disk, MULTIX line 28 | 615 x 4 x 16 sectors of 512 bytes in an image file | `rtl/multix.sv` |
 | Character channel, number 15 | channel commands, interrupts one at a time | `rtl/cchar.sv` |
 | UZ-DAT with a terminal, device 4 (or 0) | half-duplex line, 2 ms to turn around | `rtl/uzdat.sv` |
-| UZ-FX with SP45DE, device 2 | 4 drives of 8" floppies | `rtl/uzfx.sv`, `rtl/floppy_sd.sv` |
+| UZ-FX with SP45DE, device 2 (device 6 in the MX-16) | 4 drives of 8" floppies | `rtl/uzfx.sv`, `rtl/floppy_sd.sv` |
 | Terminal | 80x25, 640x480 at 60 Hz | `rtl/terminal.sv` |
 | Keyboard | PC keyboard to characters and panel keys | `rtl/keyboard.sv` |
 | Local echo (menu) | typed characters go to the screen between printed ones | `rtl/echo.sv` |

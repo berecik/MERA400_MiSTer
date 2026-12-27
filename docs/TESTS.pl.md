@@ -103,8 +103,8 @@ dysk Winchester poza testami em400; dźwięku.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. Kompilacja z 2026-12-27: 11 378 ALM (27 %), 3 800 859 bitów pamięci blokowej
-(67 %), wymagania czasowe spełnione (najgorszy zapas setup +0,44 ns, hold +0,24 ns). Wersja z 3 modułami MEGA nie
+Quartus 17.0.2, DE10-Nano. Najnowsza kompilacja: 11 392 ALM (27 %), 3 800 859 bitów pamięci blokowej
+(67 %), wymagania czasowe spełnione (najgorszy zapas setup +0,63 ns, hold +0,23 ns). Wersja z 3 modułami MEGA nie
 zmieściła się: 16-bitowe słowo zajmuje tylko 8 z 10 kbit bloku pamięci.
 
 ## Na prawdziwym MiSTerze
@@ -112,7 +112,7 @@ zmieściła się: 16-bitowe słowo zajmuje tylko 8 z 10 kbit bloku pamięci.
 Zrobione 2026-12-27 na DE10-Nano. `boot.rom`, obraz CROOK-5, `hello.bin` i `tp-t8k.img` były
 w `games/MERA400`; klawisze wpisywał skrypt przez wirtualną klawiaturę na MiSTerze.
 
-Wszystko z wydaną kompilacją `MERA400_20261227.rbf`.
+Wszystko z wydaną kompilacją `MERA400_20261227.rbf`, poza miejscami, gdzie wymieniono `MERA400_20261228.rbf`.
 
 MX-16:
 
@@ -151,9 +151,16 @@ Zapis:
 
 ![Zbiór skopiowany w CROOK-5 na prawdziwym MiSTerze](img/crook5-copy-mister.png)
 
-Z obrazem w stacji dyskietek ten CROOK-5 nie startuje: na MiSTerze raz zatrzymał się po pytaniu o czas
-(lampka ALARM), a raz przed jakimkolwiek tekstem. W em400 ze stacją dyskietek na 15:2 jest tak samo:
-z dyskietką w stacji nic się nie wypisuje, z pustą stacją system startuje. Przyczyny nie szukano.
+CROOK-5 z dyskietką w stacji. Z kompilacją `MERA400_20261227.rbf` CROOK-5 nie startował, gdy we Floppy 0
+był obraz: raz zatrzymał się po pytaniu o czas (lampka ALARM), a raz przed jakimkolwiek tekstem. Dziennik
+wejścia-wyjścia em400 pokazuje przyczynę: ten CROOK-5 wysyła rozkazy czytania do urządzeń 15:4, 15:2 i 15:3,
+swoich terminali. Sterownik dyskietek był urządzeniem 15:2, więc z dyskietką w stacji odpowiadał, a jego
+bajty były brane za wpisany tekst. Od `MERA400_20261228.rbf` sterownik dyskietek jest w MX-16 urządzeniem
+15:6 (w MERA-400 nadal 15:2). Z tą kompilacją i obrazem we Floppy 0 CROOK-5 wystartował, `TM` i `LIF,MTEST`
+działały; w maszynie MERA-400 `floptest.bin` i start z dyskietki działały jak wcześniej. W symulacji CROOK-5
+z dyskietką w stacji na 15:6 też startuje i odpowiada na `TM`.
+
+![CROOK-5 z obrazem we Floppy 0 na prawdziwym MiSTerze](img/crook5-floppy-mister.png)
 
 Nie sprawdzono na MiSTerze: innych programów CROOK-5, prawdziwej klawiatury PS/2 lub USB, analogowego
 wyjścia obrazu.

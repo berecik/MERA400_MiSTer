@@ -21,7 +21,7 @@ z dyskiem Winchester, czyli to, czego potrzebuje system operacyjny CROOK-5.
 | Pamięć | MERA-400: 64 k słów (dwa moduły Elwro po 32 k). MX-16: 32 k słów Elwro i 128 k słów MEGA (dwa moduły) z PROM-em startowym. Mapę stron ustawia program. |
 | Zmiany procesora MX-16 | 17-bitowe adresowanie bajtów, zegar na przerwaniu 11, włączane rozkazem CRON; przechodzi 9 z 10 testów em400, dziesiąty zależy od kolejności dostępów do pamięci, której procesor odtworzony z bramek nie ma ([szczegóły](docs/TESTS.pl.md)) |
 | MULTIX z dyskiem Winchester | mały procesor RISC-V (PicoRV32) wykonuje program, który robi to, co MULTIX w em400; przechodzi wszystkie 35 testów em400 |
-| Kanał znakowy 15 | sterownik terminala UZ-DAT (urządzenie 4 albo 0), sterownik UZ-FX z czterema stacjami dyskietek 8" SP45DE (urządzenie 2); przechodzi wszystkie 20 testów em400 dla nich |
+| Kanał znakowy 15 | sterownik terminala UZ-DAT (urządzenie 4 albo 0), sterownik UZ-FX z czterema stacjami dyskietek 8" SP45DE (urządzenie 2; w MX-16 urządzenie 6); przechodzi wszystkie 20 testów em400 dla nich |
 | Terminal | 80x25 znaków na HDMI/VGA, klawiatura PC |
 | Pulpit techniczny | lampki i klucze na ekranie, obsługa z klawiatury |
 | Start z dyskietki | fabryczna dyskietka testowa (TP/T8K) startuje w symulacji i na prawdziwym MiSTerze |
@@ -94,8 +94,8 @@ Menu (F12):
 5. Na `I'M CROOK-5 AND WHO ARE YOU ?` wpisz `BOSS` (albo `LIBRAR`); hasła nie ma.
 
 Przy pytaniach pisz powoli: system przyjmuje znak tylko wtedy, gdy na niego czeka. Zmiany są zapisywane
-w pliku obrazu. Stacje dyskietek zostaw puste: z obrazem w stacji dyskietek ten CROOK-5 nie startuje
-(w em400 też). `HELP` wypisuje polecenia, `LIF` wypisuje zbiory.
+w pliku obrazu. W MX-16 sterownik dyskietek jest urządzeniem 15:6, a nie 15:2: ten CROOK-5 czyta 15:2
+i 15:3 jako terminale. `HELP` wypisuje polecenia, `LIF` wypisuje zbiory.
 
 ## Programy
 

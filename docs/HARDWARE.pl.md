@@ -15,7 +15,7 @@
 | Dysk Winchester, linia 28 MULTIX-a | 615 x 4 x 16 sektorów po 512 bajtów w pliku obrazu | `rtl/multix.sv` |
 | Kanał znakowy, numer 15 | rozkazy kanału, przerwania po jednym | `rtl/cchar.sv` |
 | UZ-DAT z terminalem, urządzenie 4 (albo 0) | linia półdupleksowa, 2 ms na zmianę kierunku | `rtl/uzdat.sv` |
-| UZ-FX z SP45DE, urządzenie 2 | 4 stacje dyskietek 8" | `rtl/uzfx.sv`, `rtl/floppy_sd.sv` |
+| UZ-FX z SP45DE, urządzenie 2 (w MX-16 urządzenie 6) | 4 stacje dyskietek 8" | `rtl/uzfx.sv`, `rtl/floppy_sd.sv` |
 | Terminal | 80x25, 640x480 przy 60 Hz | `rtl/terminal.sv` |
 | Klawiatura | klawiatura PC na znaki i klucze pulpitu | `rtl/keyboard.sv` |
 | Echo lokalne (menu) | wpisane znaki trafiają na ekran między wypisywanymi | `rtl/echo.sv` |

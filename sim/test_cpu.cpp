@@ -113,6 +113,7 @@ static void fn(int key, int v) { top->fn = key; top->fn_v = v; top->fn_trig = 1;
 #define R top->rootp
 static unsigned ir() { return R->mera400__DOT__CPU0__DOT__PD__DOT__REG_IR__DOT__q; }
 
+static int flopdev = 2;
 int main(int argc, char **argv)
 {
 	if (argc < 2) return 2;
@@ -125,6 +126,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-dump")) dump = argv[++i];
 		else if (!strcmp(argv[i], "-resume")) resume = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-floppy")) floppy_make(argv[++i]);
+		else if (!strcmp(argv[i], "-flopdev")) flopdev = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-elwro")) elwro = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-mega")) mega = true;
 		else if (!strcmp(argv[i], "-mod")) mod = true;
@@ -160,7 +162,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-ic")) ic = strtol(argv[++i], 0, 0);
 	}
 	top = new Vmera400;
-	top->mem_delay = delay; top->term_dev = termdev; top->flop_dev = 2;
+	top->mem_delay = delay; top->term_dev = termdev; top->flop_dev = flopdev;
 	top->elwro_cnt = elwro; top->mega_en = mega; top->cpu_mod = mod;
 	top->multix_en = multix; top->multix_fast = !mxslow; top->hd_ready = !hd.empty(); top->hd_line = hdline;
 	if (prom) {

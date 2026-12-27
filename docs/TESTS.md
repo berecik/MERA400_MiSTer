@@ -105,8 +105,8 @@ Winchester disk outside the em400 tests; sound.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. Build of 2026-12-27: 11,378 ALMs (27 %), 3,800,859 block memory bits (67 %),
-timing met (worst setup slack +0.44 ns, hold +0.24 ns). A build with 3 MEGA modules did not fit: a 16-bit word
+Quartus 17.0.2, DE10-Nano. Newest build: 11,392 ALMs (27 %), 3,800,859 block memory bits (67 %),
+timing met (worst setup slack +0.63 ns, hold +0.23 ns). A build with 3 MEGA modules did not fit: a 16-bit word
 uses only 8 of the 10 kbit of a memory block.
 
 ## On a real MiSTer
@@ -114,7 +114,7 @@ uses only 8 of the 10 kbit of a memory block.
 Done on 2026-12-27 on a DE10-Nano. `boot.rom`, the CROOK-5 image, `hello.bin` and `tp-t8k.img` were in
 `games/MERA400`; the keys were typed by a script through a virtual keyboard on the MiSTer.
 
-All of it with the released build `MERA400_20261227.rbf`.
+All of it with the released build `MERA400_20261227.rbf`, except where `MERA400_20261228.rbf` is named.
 
 MX-16:
 
@@ -152,8 +152,15 @@ Writing:
 
 ![A file copied in CROOK-5 on a real MiSTer](img/crook5-copy-mister.png)
 
-With an image in a floppy drive this CROOK-5 does not start: on the MiSTer it stopped once after the time
-question (ALARM lamp) and once before any text. In em400 with a floppy drive on 15:2 it is the same: with a
-disk in the drive nothing is printed, with an empty drive it starts. The cause was not looked for.
+CROOK-5 with a disk in a floppy drive. With the build `MERA400_20261227.rbf` CROOK-5 did not start when an
+image was in Floppy 0: it stopped once after the time question (ALARM lamp) and once before any text. The
+I/O log of em400 shows why: this CROOK-5 sends read commands to devices 15:4, 15:2 and 15:3, its terminals.
+The floppy controller was device 15:2, so with a disk in the drive it answered and its bytes were taken as
+typed text. From `MERA400_20261228.rbf` the floppy controller is device 15:6 in the MX-16 (15:2 in the
+MERA-400). With that build and an image in Floppy 0, CROOK-5 started, `TM` and `LIF,MTEST` worked; in the
+MERA-400 machine `floptest.bin` and the floppy boot worked again. In simulation CROOK-5 with a disk in the
+drive at 15:6 also starts and answers `TM`.
+
+![CROOK-5 with an image in Floppy 0 on a real MiSTer](img/crook5-floppy-mister.png)
 
 Not checked on the MiSTer: other CROOK-5 programs, a real PS/2 or USB keyboard, the analogue video output.

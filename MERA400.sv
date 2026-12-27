@@ -145,7 +145,8 @@ reg old_loading, old_boot;
 always @(posedge clk_sys) begin old_loading <= loading; old_boot <= status[9]; end
 
 wire [2:0] term_dev = status[8] ? 3'd0 : 3'd4;
-wire [2:0] flop_dev = 3'd2;
+// CROOK-5 (crook5-p8f) reads devices 15:2 and 15:3 as terminals, so in the MX-16 the floppies move to 15:6
+wire [2:0] flop_dev = mx16 ? 3'd6 : 3'd2;
 
 panel_seq panel_seq
 (

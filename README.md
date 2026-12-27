@@ -21,7 +21,7 @@ peripheral processor with a Winchester disk, which is what the CROOK-5 operating
 | Memory | MERA-400: 64k words (two Elwro modules of 32k). MX-16: 32k words of Elwro and 128k words of MEGA (two modules) with its boot PROM. Page map set by the program. |
 | MX-16 processor changes | 17-bit byte addressing, timer on interrupt 11, switched on by the CRON instruction; 9 of the 10 em400 tests pass, the tenth relies on an order of memory accesses that the gate-level CPU does not have ([details](docs/TESTS.md)) |
 | MULTIX with a Winchester disk | a small RISC-V processor (PicoRV32) runs a program that does what the MULTIX of em400 does; all 35 em400 tests pass |
-| Character channel 15 | UZ-DAT terminal controller (device 4 or 0), UZ-FX controller with four SP45DE 8" floppy drives (device 2); all 20 em400 tests of them pass |
+| Character channel 15 | UZ-DAT terminal controller (device 4 or 0), UZ-FX controller with four SP45DE 8" floppy drives (device 2; device 6 in the MX-16); all 20 em400 tests of them pass |
 | Terminal | 80x25 characters on HDMI/VGA, PC keyboard |
 | Control panel | lamps and keys on the screen, worked from the keyboard |
 | Booting | the manufacturer's test floppy (TP/T8K) boots in simulation and on a real MiSTer |
@@ -93,8 +93,8 @@ Menu (F12):
 5. At `I'M CROOK-5 AND WHO ARE YOU ?` type `BOSS` (or `LIBRAR`); there is no password.
 
 Type slowly at the questions: the system takes a character only when it is waiting for one. Changes are
-written to the image file. Keep the floppy drives empty: with an image in a floppy drive this CROOK-5 does
-not start (in em400 too). `HELP` lists the commands; `LIF` lists the files.
+written to the image file. In the MX-16 the floppy controller is device 15:6, not 15:2: this CROOK-5 reads 15:2
+and 15:3 as terminals. `HELP` lists the commands; `LIF` lists the files.
 
 ## Programs
 
