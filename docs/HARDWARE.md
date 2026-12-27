@@ -16,8 +16,8 @@
 | Character channel, number 15 | channel commands, interrupts one at a time | `rtl/cchar.sv` |
 | UZ-DAT with a terminal, device 4 (or 0) | half-duplex line, 2 ms to turn around | `rtl/uzdat.sv` |
 | UZ-FX with SP45DE, device 2 (device 6 in the MX-16) | 4 drives of 8" floppies | `rtl/uzfx.sv`, `rtl/floppy_sd.sv` |
-| Terminal | 80x24, 640x480 at 60 Hz | `rtl/terminal.sv` |
-| Keyboard | PC keyboard to characters and panel keys | `rtl/keyboard.sv` |
+| Terminal | 80x24 with 200 lines kept for scrolling back, the panel picture and the memory monitor, 640x480 at 60 Hz | `rtl/terminal.sv` |
+| Keyboard | PC keyboard to characters and panel keys (F1 or Alt), scrolling with Page Up, Page Down and the mouse wheel | `rtl/keyboard.sv` |
 | Local echo (menu) | typed characters go to the screen between printed ones | `rtl/echo.sv` |
 | Panel key sequences | reset, program load, boot | `rtl/panel_seq.sv` |
 

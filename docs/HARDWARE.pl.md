@@ -16,8 +16,8 @@
 | Kanał znakowy, numer 15 | rozkazy kanału, przerwania po jednym | `rtl/cchar.sv` |
 | UZ-DAT z terminalem, urządzenie 4 (albo 0) | linia półdupleksowa, 2 ms na zmianę kierunku | `rtl/uzdat.sv` |
 | UZ-FX z SP45DE, urządzenie 2 (w MX-16 urządzenie 6) | 4 stacje dyskietek 8" | `rtl/uzfx.sv`, `rtl/floppy_sd.sv` |
-| Terminal | 80x24, 640x480 przy 60 Hz | `rtl/terminal.sv` |
-| Klawiatura | klawiatura PC na znaki i klucze pulpitu | `rtl/keyboard.sv` |
+| Terminal | 80x24 z 200 wierszami pamiętanymi do przewijania, obraz pulpitu i monitor pamięci, 640x480 przy 60 Hz | `rtl/terminal.sv` |
+| Klawiatura | klawiatura PC na znaki i klucze pulpitu (F1 albo Alt), przewijanie klawiszami Page Up, Page Down i kółkiem myszy | `rtl/keyboard.sv` |
 | Echo lokalne (menu) | wpisane znaki trafiają na ekran między wypisywanymi | `rtl/echo.sv` |
 | Sekwencje kluczy pulpitu | zerowanie, ładowanie programu, start z dyskietki | `rtl/panel_seq.sv` |
 
