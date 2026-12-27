@@ -139,5 +139,21 @@ This test found a mistake: an earlier build of the same day loaded the floppy to
 before, because the boot sequence relied on CLEAR setting the AR register to 0. The sequence now sets AR
 itself, and the simulation now does the same test.
 
-Not checked on the MiSTer: writing to floppies and to the Winchester disk,
-any CROOK-5 program, a real PS/2 or USB keyboard, the analogue video output.
+Writing:
+
+- Floppy: `software/floptest.bin` writes the first and the last sector of tracks 0 and 76 of Floppy 0, reads
+  them back and printed `FLOPPY WRITE OK`. The image file taken back from the SD card is byte for byte the
+  one the simulation makes from the same program (`-sdfloppy`, `-savefloppy`): 4 sectors changed, the rest
+  untouched.
+- Winchester: in CROOK-5 `COPY,STAT.BIN,MTEST`, `PER,MTEST` and `LIF,MTEST` copy a file of 69 blocks and keep
+  it; the screen is the same as in em400. The image taken back from the SD card differs from the original in
+  the same 54 sectors as the image em400 leaves after the same commands; 51 of them are identical and the
+  other 3 differ in 4 bytes that hold the time. After a restart `LIF,MTEST` still shows the file.
+
+![A file copied in CROOK-5 on a real MiSTer](img/crook5-copy-mister.png)
+
+With an image in a floppy drive this CROOK-5 does not start: on the MiSTer it stopped once after the time
+question (ALARM lamp) and once before any text. In em400 with a floppy drive on 15:2 it is the same: with a
+disk in the drive nothing is printed, with an empty drive it starts. The cause was not looked for.
+
+Not checked on the MiSTer: other CROOK-5 programs, a real PS/2 or USB keyboard, the analogue video output.

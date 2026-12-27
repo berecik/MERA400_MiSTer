@@ -160,6 +160,9 @@ int main(int argc, char **argv)
 			disk[0].assign(77 * 26 * 128, 0);
 			FILE *f = fopen(argv[++i], "rb"); if (!f) { perror(argv[i]); return 2; }
 			fread(disk[0].data(), 1, disk[0].size(), f); fclose(f);
+		} else if (a == "-savefloppy") {  // writes the image of floppy 0 as it is now
+			FILE *f = fopen(argv[++i], "wb"); if (!f) { perror(argv[i]); return 2; }
+			fwrite(disk[0].data(), 1, disk[0].size(), f); fclose(f);
 		} else if (a == "-sdfloppy") {  // after -floppy: the image goes through rtl/floppy_sd.sv; N clocks before a block comes
 			fs_delay = atoi(argv[++i]); top->fsd_en = 1;
 			top->fsd_size = 256256; top->fsd_mounted = 1; run(3); top->fsd_mounted = 0; run(3);

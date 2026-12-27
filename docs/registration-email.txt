@@ -18,8 +18,10 @@ at every start); no tape, no MERA 9425 disks, no sound.
 Tested: the test programs of the em400 emulator in a Verilator simulation: 347 pass, 5 fail, 23 need
 hardware the core does not have (docs/TESTS.md lists them; 4 of the 5 are floating-point rounding cases).
 On a real MiSTer (DE10-Nano): program loading, the terminal, booting the manufacturer's test floppy, and
-CROOK-5 booting from the Winchester image to its command prompt. Not checked on the real MiSTer: writing
-to floppies and to the Winchester disk, CROOK-5 programs, analogue video.
+CROOK-5 booting from the Winchester image to its command prompt. Writing to a floppy and to the
+Winchester disk (a file copied in CROOK-5) was checked there too, by comparing the image files afterwards.
+Not checked on the real MiSTer: other CROOK-5 programs, a physical keyboard (the keys were typed by a
+script), analogue video.
 
 Release: releases/MERA400_20261227.rbf (Quartus 17.0.2, timing met).
 Downloader database: https://raw.githubusercontent.com/berecik/MERA400_MiSTer/main/db.json

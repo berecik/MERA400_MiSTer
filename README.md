@@ -93,7 +93,8 @@ Menu (F12):
 5. At `I'M CROOK-5 AND WHO ARE YOU ?` type `BOSS` (or `LIBRAR`); there is no password.
 
 Type slowly at the questions: the system takes a character only when it is waiting for one. Changes are
-written to the image file.
+written to the image file. Keep the floppy drives empty: with an image in a floppy drive this CROOK-5 does
+not start (in em400 too). `HELP` lists the commands; `LIF` lists the files.
 
 ## Programs
 
@@ -102,7 +103,10 @@ written to the image file.
 - [emas](https://github.com/jakubfi/emas) is an assembler for the MERA-400; `software/hello.asm` shows how
   a program talks to the terminal.
 
-No MERA-400 software is in this repository, except the example in `software/`.
+- `software/floptest.bin` writes four sectors on Floppy 0, reads them back and prints `FLOPPY WRITE OK`.
+  It changes the floppy image.
+
+No MERA-400 software is in this repository, except the examples in `software/`.
 
 ## Folders
 

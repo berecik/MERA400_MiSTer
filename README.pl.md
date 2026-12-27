@@ -94,7 +94,8 @@ Menu (F12):
 5. Na `I'M CROOK-5 AND WHO ARE YOU ?` wpisz `BOSS` (albo `LIBRAR`); hasła nie ma.
 
 Przy pytaniach pisz powoli: system przyjmuje znak tylko wtedy, gdy na niego czeka. Zmiany są zapisywane
-w pliku obrazu.
+w pliku obrazu. Stacje dyskietek zostaw puste: z obrazem w stacji dyskietek ten CROOK-5 nie startuje
+(w em400 też). `HELP` wypisuje polecenia, `LIF` wypisuje zbiory.
 
 ## Programy
 
@@ -103,7 +104,10 @@ w pliku obrazu.
 - [emas](https://github.com/jakubfi/emas) to asembler dla MERY-400; `software/hello.asm` pokazuje, jak
   program rozmawia z terminalem.
 
-W tym repozytorium nie ma oprogramowania MERY-400, poza przykładem w `software/`.
+- `software/floptest.bin` zapisuje cztery sektory na Floppy 0, czyta je z powrotem i wypisuje
+  `FLOPPY WRITE OK`. Zmienia obraz dyskietki.
+
+W tym repozytorium nie ma oprogramowania MERY-400, poza przykładami w `software/`.
 
 ## Foldery
 

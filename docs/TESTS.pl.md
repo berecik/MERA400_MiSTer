@@ -137,5 +137,23 @@ Ten test znalazł błąd: wcześniejsza kompilacja z tego samego dnia ładowała
 program, bo sekwencja startu liczyła na to, że CLEAR zeruje rejestr AR. Sekwencja sama ustawia teraz AR,
 a symulacja robi ten sam test.
 
-Nie sprawdzono na MiSTerze: zapisu na dyskietki i na dysk Winchester, żadnego
-programu CROOK-5, prawdziwej klawiatury PS/2 lub USB, analogowego wyjścia obrazu.
+Zapis:
+
+- Dyskietka: `software/floptest.bin` zapisuje pierwszy i ostatni sektor ścieżek 0 i 76 na Floppy 0, czyta je
+  z powrotem i wypisał `FLOPPY WRITE OK`. Plik obrazu pobrany z karty SD jest co do bajta taki sam jak ten,
+  który z tego samego programu robi symulacja (`-sdfloppy`, `-savefloppy`): zmienione 4 sektory, reszta
+  nietknięta.
+- Winchester: w CROOK-5 polecenia `COPY,STAT.BIN,MTEST`, `PER,MTEST` i `LIF,MTEST` kopiują zbiór o 69 blokach
+  i go utrwalają; ekran jest taki sam jak w em400. Obraz pobrany z karty SD różni się od oryginału w tych
+  samych 54 sektorach co obraz, który po tych samych poleceniach zostawia em400; 51 z nich jest identycznych,
+  a pozostałe 3 różnią się 4 bajtami, w których jest czas. Po ponownym starcie `LIF,MTEST` nadal pokazuje
+  zbiór.
+
+![Zbiór skopiowany w CROOK-5 na prawdziwym MiSTerze](img/crook5-copy-mister.png)
+
+Z obrazem w stacji dyskietek ten CROOK-5 nie startuje: na MiSTerze raz zatrzymał się po pytaniu o czas
+(lampka ALARM), a raz przed jakimkolwiek tekstem. W em400 ze stacją dyskietek na 15:2 jest tak samo:
+z dyskietką w stacji nic się nie wypisuje, z pustą stacją system startuje. Przyczyny nie szukano.
+
+Nie sprawdzono na MiSTerze: innych programów CROOK-5, prawdziwej klawiatury PS/2 lub USB, analogowego
+wyjścia obrazu.
