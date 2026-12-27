@@ -2,7 +2,8 @@
 
 [Wersja polska](TESTS.pl.md)
 
-Everything below was done in simulation (Verilator 5.054). **Nothing has been tested on a real MiSTer yet.**
+Almost everything below was done in simulation (Verilator 5.054). The one check on a real MiSTer is in the
+last section.
 
 ## The em400 test programs
 
@@ -95,8 +96,8 @@ the typed text is on the screen:
 In a first try the keys were typed 1.5 s after the start, before the first question was out, and that answer
 was lost.
 
-Not checked: the SD card side of the floppies (`rtl/floppy_sd.sv`) and of the Winchester disk, loading
-`boot.rom` and the MiSTer frame, which only run on the real hardware; writing to floppies and to the
+Not checked in simulation: the SD card side of the floppies (`rtl/floppy_sd.sv`) and of the Winchester disk,
+loading `boot.rom` and the MiSTer frame, which only run on the real hardware; writing to floppies and to the
 Winchester disk outside the em400 tests; sound.
 
 ## Quartus
@@ -104,3 +105,18 @@ Winchester disk outside the em400 tests; sound.
 Quartus 17.0.2, DE10-Nano. Build of 2026-12-27: 11,390 ALMs (27 %), 3,800,859 block memory bits (67 %),
 timing met (worst setup slack +0.33 ns, hold +0.25 ns). A build with 3 MEGA modules did not fit: a 16-bit word
 uses only 8 of the 10 kbit of a memory block.
+
+## On a real MiSTer
+
+Done once, on 2026-12-27, on a DE10-Nano with the build `MERA400_20261227.rbf`. `boot.rom` and the CROOK-5
+image were in `games/MERA400`; the keys were typed by a script through a virtual keyboard on the MiSTer.
+
+- With Machine set to MX-16 and the image mounted as Winchester, the machine started from the PROM and
+  CROOK-5 asked for the time.
+- `12 00`, Enter, `BOSS` and `DIR` gave the same screen as in simulation.
+- With Local echo on, the typed command was shown.
+
+![CROOK-5 on a real MiSTer](img/crook5-mister.png)
+
+Not checked on the MiSTer: the plain MERA-400 machine, floppies, loading programs from the menu, writing to
+the Winchester disk, any CROOK-5 program, a real PS/2 or USB keyboard, the analogue video output.

@@ -2,8 +2,8 @@
 
 [English version](TESTS.md)
 
-Wszystko poniżej zrobiono w symulacji (Verilator 5.054). **Nic nie było jeszcze sprawdzane na prawdziwym
-MiSTerze.**
+Prawie wszystko poniżej zrobiono w symulacji (Verilator 5.054). Jedyne sprawdzenie na prawdziwym MiSTerze
+jest w ostatnim rozdziale.
 
 ## Programy testowe em400
 
@@ -95,7 +95,7 @@ wpisany tekst jest na ekranie:
 W pierwszej próbie klawisze były wpisane 1,5 s po starcie, zanim pojawiło się pierwsze pytanie, i ta odpowiedź
 zginęła.
 
-Nie sprawdzono: strony karty SD w obsłudze dyskietek (`rtl/floppy_sd.sv`) i dysku Winchester, ładowania
+Nie sprawdzono w symulacji: strony karty SD w obsłudze dyskietek (`rtl/floppy_sd.sv`) i dysku Winchester, ładowania
 `boot.rom` i ramy MiSTera, które działają tylko na prawdziwym sprzęcie; zapisu na dyskietki i na dysk
 Winchester poza testami em400; dźwięku.
 
@@ -104,3 +104,18 @@ Winchester poza testami em400; dźwięku.
 Quartus 17.0.2, DE10-Nano. Kompilacja z 2026-12-27: 11 390 ALM (27 %), 3 800 859 bitów pamięci blokowej
 (67 %), wymagania czasowe spełnione (najgorszy zapas setup +0,33 ns, hold +0,25 ns). Wersja z 3 modułami MEGA nie
 zmieściła się: 16-bitowe słowo zajmuje tylko 8 z 10 kbit bloku pamięci.
+
+## Na prawdziwym MiSTerze
+
+Zrobione raz, 2026-12-27, na DE10-Nano z plikiem `MERA400_20261227.rbf`. `boot.rom` i obraz CROOK-5 były
+w `games/MERA400`; klawisze wpisywał skrypt przez wirtualną klawiaturę na MiSTerze.
+
+- Po ustawieniu Machine na MX-16 i podłączeniu obrazu jako Winchester maszyna wystartowała z PROM-u,
+  a CROOK-5 zapytał o czas.
+- `12 00`, Enter, `BOSS` i `DIR` dały ten sam ekran co w symulacji.
+- Z włączonym Local echo wpisane polecenie było widoczne.
+
+![CROOK-5 na prawdziwym MiSTerze](img/crook5-mister.png)
+
+Nie sprawdzono na MiSTerze: zwykłej maszyny MERA-400, dyskietek, ładowania programów z menu, zapisu na dysk
+Winchester, żadnego programu CROOK-5, prawdziwej klawiatury PS/2 lub USB, analogowego wyjścia obrazu.

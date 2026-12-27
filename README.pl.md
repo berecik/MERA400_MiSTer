@@ -13,7 +13,7 @@ z dyskiem Winchester, czyli to, czego potrzebuje system operacyjny CROOK-5.
 
 ## Stan
 
-**Sprawdzone tylko w symulacji. Rdzeń nie był jeszcze uruchomiony na prawdziwym MiSTerze.**
+**Sprawdzone głównie w symulacji.** Na prawdziwym MiSTerze (DE10-Nano) sprawdzono tylko jedno: maszyna MX-16 uruchamia CROOK-5 z obrazu dysku Winchester i przyjmuje polecenia (zobacz [docs/TESTS.pl.md](docs/TESTS.pl.md)).
 
 | Część | Stan |
 |---|---|

@@ -13,7 +13,7 @@ peripheral processor with a Winchester disk, which is what the CROOK-5 operating
 
 ## State
 
-**Tested in simulation only. The core has not been run on a real MiSTer yet.**
+**Tested mostly in simulation.** On a real MiSTer (DE10-Nano) only one thing was checked: the MX-16 machine boots CROOK-5 from the Winchester image and takes commands (see [docs/TESTS.md](docs/TESTS.md)).
 
 | Part | State |
 |---|---|
