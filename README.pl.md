@@ -2,7 +2,9 @@
 
 [English version](README.md)
 
-Rdzeń [MERY-400](https://mera400.pl), polskiego 16-bitowego minikomputera produkowanego w latach 1976-1987.
+Rdzeń [MERY-400](https://mera400.pl), polskiego 16-bitowego minikomputera produkowanego w latach 1976-1987,
+następcy [K-202](https://mera400.pl/K-202) Jacka Karpińskiego, zaprojektowanego na przełomie lat 1973/74
+przez zespół, który zbudował K-202.
 Procesor to [mera400f](https://github.com/jakubfi/mera400f) Jakuba Filipowicza: odtworzenie oryginalnej
 jednostki centralnej ze schematów, sygnał po sygnale. Ten projekt dodaje to, czego wokół niej potrzebuje
 MiSTer: pamięć, kanał znakowy z terminalem operatora i stacjami dyskietek 8", obraz pulpitu technicznego
@@ -66,6 +68,8 @@ trzymany jest Alt, pulpit rośnie do 8 wierszy: wypisuje wtedy swoje klawisze i 
 16 słów pamięci tak, jak są zapisane (adres 0 to pierwsze słowo pierwszego modułu Elwro; można pokazać pierwsze
 64k słów), czytanych na bieżąco podczas pracy maszyny.
 
+![Pulpit z klawiszami i monitorem pamięci](docs/img/panel-monitor-mister.png)
+
 Na terminalu Caps Lock jest na początku włączony (większość programów MERY-400 oczekuje wielkich liter),
 Ctrl z literą wysyła znak sterujący, Delete wysyła DEL.
 
@@ -119,6 +123,16 @@ i 15:3 jako terminale. `HELP` wypisuje polecenia, `LIF` wypisuje zbiory.
   i zmiennoprzecinkowa) i przy każdym wypisuje `ok` albo `BAD`.
 
 W tym repozytorium nie ma oprogramowania MERY-400, poza przykładami w `software/`.
+
+## Wydania
+
+| Plik | Co się zmieniło |
+|---|---|
+| `MERA400_20261229.rbf` | Rozkazy zmiennoprzecinkowe pod rząd nie zawieszają już procesora (BASIC pod CROOK-5 działa). Alt+klawisz obsługuje pulpit, pojedyncze klucze danych, lista klawiszy i monitor pamięci na pulpicie, przewijanie tekstu terminala. |
+| `MERA400_20261228.rbf` | W MX-16 sterownik dyskietek jest urządzeniem 15:6, więc CROOK-5 startuje z dyskietką w stacji. |
+| `MERA400_20261227.rbf` | Pierwsze wydanie: MERA-400 i MX-16 z CROOK-5; poprawiony start z dyskietki po wcześniejszym uruchomieniu programu. |
+
+Liczba to numer wydania w postaci daty; wszystkie trzy zbudowano 2026-12-27.
 
 ## Foldery
 

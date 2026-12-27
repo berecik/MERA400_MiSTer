@@ -2,7 +2,9 @@
 
 [Wersja polska](README.pl.md)
 
-A core for the [MERA-400](https://mera400.pl), a Polish 16-bit minicomputer made from 1976 to 1987.
+A core for the [MERA-400](https://mera400.pl), a Polish 16-bit minicomputer made from 1976 to 1987,
+the successor of Jacek Karpiński's [K-202](https://mera400.pl/K-202), designed in 1973/74 by the team that
+had built the K-202.
 The processor is [mera400f](https://github.com/jakubfi/mera400f) by Jakub Filipowicz, a signal-level
 reimplementation of the original CPU from its schematics. This project adds what a MiSTer needs around it:
 memory, a character channel with an operator terminal and 8" floppy drives, a picture of the control panel,
@@ -66,6 +68,8 @@ is held, it grows to 8 rows: it then lists its keys and shows the memory monitor
 are stored (address 0 is the first word of the first Elwro module; the first 64k words can be shown), read
 live while the machine runs.
 
+![The panel with its keys and the memory monitor](docs/img/panel-monitor-mister.png)
+
 On the terminal, Caps Lock is on at the start (most MERA-400 programs expect capital letters), Ctrl with
 a letter sends a control character, Delete sends DEL.
 
@@ -118,6 +122,16 @@ and 15:3 as terminals. `HELP` lists the commands; `LIF` lists the files.
   It changes the floppy image.
 
 No MERA-400 software is in this repository, except the examples in `software/`.
+
+## Releases
+
+| File | What changed |
+|---|---|
+| `MERA400_20261229.rbf` | Floating-point instructions in a row no longer hang the CPU (BASIC under CROOK-5 works). Alt+key works the panel, single data keys, the list of keys and the memory monitor on the panel, scrolling of the terminal text. |
+| `MERA400_20261228.rbf` | In the MX-16 the floppy controller is device 15:6, so CROOK-5 starts with a disk in a drive. |
+| `MERA400_20261227.rbf` | First release: MERA-400 and MX-16 with CROOK-5; booting a floppy after a program had run fixed. |
+
+The number is a release number in the form of a date; the three were built on 2026-12-27.
 
 ## Folders
 

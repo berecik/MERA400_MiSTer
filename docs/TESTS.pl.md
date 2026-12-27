@@ -85,7 +85,12 @@ zegara, podaje jej kody klawiszy PS/2 i zapisuje obraz. Sprawdzono w ten sposób
 - "Boot from floppy 0" z fabryczną dyskietką testową `tp-t8k.img`: 189 sektorów trafia do pamięci przez BIN,
   program jest w pamięci od adresu 0 i działa. Tak samo po tym, jak działał `hello.bin`, i z obrazem
   czytanym przez stronę karty SD (`rtl/floppy_sd.sv`, opcja `-sdfloppy`) przy 0,04 ms i 10 ms na blok;
-- `hello.bin` załadowany drugi raz, gdy już działa, startuje od nowa.
+- `hello.bin` załadowany drugi raz, gdy już działa, startuje od nowa;
+- mały pulpit podczas pisania i duży po F1 albo z Altem; monitor pamięci pokazuje pierwsze słowa załadowanego
+  programu i przechodzi pod adres wzięty z kluczy danych;
+- `software/awptest.bin` wypisuje `ok` przy każdym rozkazie AWP i przy sześciu pod rząd;
+- BASIC pod CROOK-5 (`sim/obj_mx/test_cpu` z `-type`): numerowany wiersz wpisany w BASIC-u zawieszał procesor
+  przed zmianą w `fps.v`; `-tracekey` wypisuje rozkazy wykonane od podanego wpisanego znaku.
 
 Jako MX-16 (`-mx16 boot.rom obraz`), z czasem rozruchu MULTIX-a takim jak w FPGA: sekwencja pulpitu wpisuje
 adres PROM-u do IC, włącza zegar i startuje; CROOK-5 ładuje się z obrazu dysku Winchester; `12 00`, Enter

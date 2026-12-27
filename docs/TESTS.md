@@ -87,7 +87,12 @@ feeds it PS/2 key codes and saves the picture. Checked this way:
   BIN, the program is in memory from address 0 and runs. The same after `hello.bin` has been running, and
   with the image going through the SD card side (`rtl/floppy_sd.sv`, option `-sdfloppy`) with 0.04 ms and
   10 ms for a block;
-- `hello.bin` loaded a second time while it runs starts again.
+- `hello.bin` loaded a second time while it runs starts again;
+- the small panel while typing and the large one with F1 or Alt; the memory monitor shows the first words of
+  the loaded program and follows the address taken from the data keys;
+- `software/awptest.bin` prints `ok` for every AWP instruction and for six of them in a row;
+- BASIC under CROOK-5 (`sim/obj_mx/test_cpu` with `-type`): a numbered line typed into BASIC hung the CPU
+  before the change in `fps.v`; `-tracekey` writes the instructions run from a given typed character on.
 
 As an MX-16 (`-mx16 boot.rom image`), with the MULTIX start-up delay as in the FPGA: the panel sequence
 loads the PROM address into IC, switches the timer on and starts; CROOK-5 boots from the Winchester image;
