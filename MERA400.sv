@@ -49,6 +49,8 @@ wire         clk_sys, pll_locked, forced_scandoubler, ioctl_download, ioctl_wr;
 wire   [1:0] buttons;
 wire [127:0] status;
 wire  [10:0] ps2_key;
+wire  [24:0] ps2_mouse;
+wire  [15:0] ps2_mouse_ext;
 wire  [21:0] gamma_bus;
 wire  [15:0] ioctl_index;
 wire  [26:0] ioctl_addr;
@@ -70,7 +72,7 @@ hps_io #(.CONF_STR(CONF_STR), .VDNUM(5)) hps_io
 	.img_mounted(img_mounted), .img_readonly(img_readonly), .img_size(img_size),
 	.sd_lba('{sd_lba, sd_lba, sd_lba, sd_lba, hd_lba}), .sd_blk_cnt('{6'd0, 6'd0, 6'd0, 6'd0, 6'd0}), .sd_rd(sd_rd), .sd_wr(sd_wr), .sd_ack(sd_ack),
 	.sd_buff_addr(sd_buff_addr), .sd_buff_dout(sd_buff_dout), .sd_buff_din('{sd_buff_din, sd_buff_din, sd_buff_din, sd_buff_din, hd_buff_din}), .sd_buff_wr(sd_buff_wr),
-	.ps2_key(ps2_key)
+	.ps2_key(ps2_key), .ps2_mouse(ps2_mouse), .ps2_mouse_ext(ps2_mouse_ext)
 );
 
 // ---- 8" floppies: disk images on the SD card -------------------------------------------
@@ -172,9 +174,16 @@ echo echo
 	.t_data(t_data), .t_stb(t_stb), .t_done(t_done)
 );
 
+reg old_mouse;
+always @(posedge clk_sys) old_mouse <= ps2_mouse[24];
+wire signed [7:0] scroll;
+wire scroll_stb, scroll_home, help;
+	wire [15:0] mon_addr, mon_data;
+	wire [3:0] mon_idx;
 keyboard keyboard
 (
 	.clk(clk_sys), .reset(reset), .ps2_key(ps2_key),
+	.mon_addr(mon_addr), .help(help), .wheel_stb(old_mouse != ps2_mouse[24]), .wheel(ps2_mouse_ext[7:0]), .scroll(scroll), .scroll_stb(scroll_stb), .scroll_home(scroll_home),
 	.ch_out(kb_char), .char_stb(kb_stb), .focus(focus),
 	.fn(kb_fn), .fn_v(kb_fn_v), .fn_trig(kb_fn_trig), .keys(kb_keys), .keys_trig(kb_keys_trig),
 	.rotary(kb_rotary), .rotary_trig(kb_rotary_trig), .keys_cur(keys_pos), .rotary_cur(rotary_pos),
@@ -197,7 +206,7 @@ mera400 #(.CLK_HZ(50_000_000)) mera400
 	.b_addr(b_addr), .b_we(b_we), .b_wdata(b_wdata), .b_rdata(b_rdata), .motor(),
 	.term_tx_data(tx_data), .term_tx_stb(tx_stb), .term_tx_done(tx_done),
 	.term_rx_data(kb_char), .term_rx_stb(kb_stb),
-	.ext_addr(ext_addr), .ext_din(ext_din), .ext_we(ext_we), .ext_dout()
+	.ext_addr(ioctl_download ? ext_addr : {5'd0, mon_addr + mon_idx}), .ext_din(ext_din), .ext_we(ext_we), .ext_dout(mon_data)
 );
 
 wire [7:0] r, g, b;
@@ -206,7 +215,8 @@ terminal #(.CLK_HZ(50_000_000)) terminal
 (
 	.clk(clk_sys), .reset(reset),
 	.tx_data(t_data), .tx_stb(t_stb), .tx_done(t_done), .speed(status[2:1]), .bell(bell),
-	.leds(leds), .keys(keys_pos), .indicators(indicators), .rotary(rotary_pos), .focus(focus),
+	.leds(leds), .keys(keys_pos), .indicators(indicators), .rotary(rotary_pos), .focus(focus), .help(help), .mon_addr(mon_addr), .mon_idx(mon_idx), .mon_data(mon_data),
+	.scroll(scroll), .scroll_stb(scroll_stb), .scroll_home(scroll_home),
 	.colour(status[4:3]), .ce_pix(ce_pix), .r(r), .g(g), .b(b),
 	.hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank)
 );

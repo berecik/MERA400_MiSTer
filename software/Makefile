@@ -2,4 +2,4 @@
 Z = ../zrodla/prefix
 %.bin: %.asm
 	LD_LIBRARY_PATH=$(Z)/lib $(Z)/bin/emas -I ../zrodla/em400/tests/include -O raw -o $@ $<
-all: hello.bin floptest.bin
+all: hello.bin floptest.bin awptest.bin

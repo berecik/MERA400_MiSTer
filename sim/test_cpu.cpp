@@ -12,12 +12,13 @@
 static Vmera400 *top;
 static unsigned long long cycles;
 static FILE *term_out;
+static std::string seen_text;
 static int tx_wait;
 static std::string term_in; static size_t in_pos; static int in_gap = 20000;
 static int char_ticks = 100, in_gap0 = 3000; static bool nohlt, trace;
 // -type: text typed like a person would: each character after the terminal has been quiet for a while
 static FILE *iolog;
-static std::string typed; static size_t typed_pos; static long long last_out = -1, last_in; static int quiet_gap = 5000000;
+static std::string typed; static size_t typed_pos; static long long last_out = -1, last_in; static int quiet_gap = 5000000, quiet_long = 5000000;   // -quiet N, -quietlong N: silence before a typed character, and before the first one of a line
 
 // floppy storage: 4 drives of 77 tracks x 26 sectors x 128 bytes
 static std::vector<unsigned char> disk[4];
@@ -97,12 +98,12 @@ static void tick()
 	top->term_tx_done = 0; top->term_rx_stb = 0;
 	if (tx_wait && !--tx_wait) top->term_tx_done = 1;
 	if (in_pos < term_in.size() && !--in_gap) { top->term_rx_data = term_in[in_pos++]; top->term_rx_stb = 1; in_gap = in_gap0; }
-	if (typed_pos < typed.size() && last_out >= 0 && (long long)cycles - last_out > quiet_gap && (long long)cycles - last_in > quiet_gap) {
+	if (typed_pos < typed.size() && last_out >= 0 && (long long)cycles - last_out > (typed_pos && typed[typed_pos - 1] != '\r' ? quiet_gap : quiet_long) && (long long)cycles - last_in > quiet_gap) {
 		top->term_rx_data = typed[typed_pos++]; top->term_rx_stb = 1; last_in = cycles;
-		if (iolog) fprintf(iolog, "%llu key %02x\n", cycles, top->term_rx_data);
+		if (iolog) { fprintf(iolog, "%llu key %02x\n", cycles, top->term_rx_data); fflush(iolog); }
 	}
 	top->clk = 1; top->eval();
-	if (top->term_tx_stb) { last_out = cycles; if (iolog) fprintf(iolog, "%llu out %02x %c\n", cycles, top->term_tx_data, top->term_tx_data >= 32 && top->term_tx_data < 127 ? top->term_tx_data : '.'); if (term_out) { fputc(top->term_tx_data, term_out); fflush(term_out); } tx_wait = char_ticks; }
+	if (top->term_tx_stb) { last_out = cycles; seen_text += (char)top->term_tx_data; if (iolog) fprintf(iolog, "%llu out %02x %c\n", cycles, top->term_tx_data, top->term_tx_data >= 32 && top->term_tx_data < 127 ? top->term_tx_data : '.'); if (term_out) { fputc(top->term_tx_data, term_out); fflush(term_out); } tx_wait = char_ticks; }
 	floppy_after();
 	top->clk = 0; top->eval();
 	cycles++;
@@ -114,6 +115,9 @@ static void fn(int key, int v) { top->fn = key; top->fn_v = v; top->fn_trig = 1;
 static unsigned ir() { return R->mera400__DOT__CPU0__DOT__PD__DOT__REG_IR__DOT__q; }
 
 static int flopdev = 2;
+// -traceafter text [-tracelines N]: the trace starts when the terminal has printed the text and ends after N instructions
+static int trace_key;   // -tracekey N: the trace starts when N characters have been typed
+static const char *trace_after; static long trace_lines = 200000, trace_left; static bool trace_done;
 int main(int argc, char **argv)
 {
 	if (argc < 2) return 2;
@@ -138,8 +142,12 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-nohlt")) nohlt = true;
 		else if (!strcmp(argv[i], "-type")) typed = argv[++i];
 		else if (!strcmp(argv[i], "-iolog")) iolog = fopen(argv[++i], "w");
-		else if (!strcmp(argv[i], "-quiet")) quiet_gap = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-quiet")) quiet_gap = quiet_long = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-quietlong")) quiet_long = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-trace")) trace = true;
+		else if (!strcmp(argv[i], "-traceafter")) trace_after = argv[++i];
+		else if (!strcmp(argv[i], "-tracekey")) trace_key = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-tracelines")) trace_lines = atol(argv[++i]);
 		else if (!strcmp(argv[i], "-hdline")) hdline = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-winch")) {     // disk image; "-winch new" makes an empty one
 			hd_file = argv[++i];
@@ -201,10 +209,14 @@ int main(int argc, char **argv)
 	while ((long long)cycles < max) {
 		tick();
 		int wait = top->indicators & 2, runl = top->indicators & 4;   // indicators[0:9]: bit 8 = WAIT, 7 = RUN
+		if (trace_after && !trace && !trace_done && seen_text.find(trace_after) != std::string::npos) { trace = true; trace_left = trace_lines; }
+		if (trace_key && !trace && !trace_done && (int)typed_pos >= trace_key) { trace = true; trace_after = ""; trace_left = trace_lines; }
+		if (trace && trace_after && trace_left <= 0) { trace = false; trace_done = true; }
+		if (trace_done) break;
 		if (trace) {             // one line for every instruction fetched
 			static unsigned last_ir = ~0u, last_ic = ~0u;
 			unsigned i = ir(), c = R->mera400__DOT__CPU0__DOT__PA__DOT__REG_IC__DOT__ic;
-			if (i != last_ir || c != last_ic) { fprintf(stderr, "%llu ic=%04x ir=%04x r1=%04x q=%d\n", cycles, c, i, (unsigned)R->mera400__DOT__CPU0__DOT__PR__DOT__USER_REGS__DOT__mem[1], (int)R->mera400__DOT__CPU0__DOT__q); last_ir = i; last_ic = c; }
+			if (i != last_ir || c != last_ic) { trace_left--; fprintf(stderr, "%llu ic=%04x ir=%04x r1=%04x q=%d\n", cycles, c, i, (unsigned)R->mera400__DOT__CPU0__DOT__PR__DOT__USER_REGS__DOT__mem[1], (int)R->mera400__DOT__CPU0__DOT__q); last_ir = i; last_ic = c; }
 		}
 		if (trace) {             // and one for every memory cycle
 			static int was;

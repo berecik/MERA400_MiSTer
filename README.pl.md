@@ -13,7 +13,7 @@ z dyskiem Winchester, czyli to, czego potrzebuje system operacyjny CROOK-5.
 
 ## Stan
 
-**Sprawdzone głównie w symulacji.** Na prawdziwym MiSTerze (DE10-Nano) sprawdzono: ładowanie programów i terminal, start z dyskietki testowej oraz start CROOK-5 z obrazu dysku Winchester na maszynie MX-16 (zobacz [docs/TESTS.pl.md](docs/TESTS.pl.md)).
+**Sprawdzone w symulacji i na prawdziwym MiSTerze (DE10-Nano).** Na MiSTerze sprawdzono: ładowanie programów i terminal, start z dyskietki testowej, zapis na dyskietkę i na dysk Winchester, start CROOK-5 z obrazu dysku Winchester na maszynie MX-16 oraz programy CROOK-5, w tym BASIC (zobacz [docs/TESTS.pl.md](docs/TESTS.pl.md)).
 
 | Część | Stan |
 |---|---|
@@ -22,11 +22,11 @@ z dyskiem Winchester, czyli to, czego potrzebuje system operacyjny CROOK-5.
 | Zmiany procesora MX-16 | 17-bitowe adresowanie bajtów, zegar na przerwaniu 11, włączane rozkazem CRON; przechodzi 9 z 10 testów em400, dziesiąty zależy od kolejności dostępów do pamięci, której procesor odtworzony z bramek nie ma ([szczegóły](docs/TESTS.pl.md)) |
 | MULTIX z dyskiem Winchester | mały procesor RISC-V (PicoRV32) wykonuje program, który robi to, co MULTIX w em400; przechodzi wszystkie 35 testów em400 |
 | Kanał znakowy 15 | sterownik terminala UZ-DAT (urządzenie 4 albo 0), sterownik UZ-FX z czterema stacjami dyskietek 8" SP45DE (urządzenie 2; w MX-16 urządzenie 6); przechodzi wszystkie 20 testów em400 dla nich |
-| Terminal | 80x25 znaków na HDMI/VGA, klawiatura PC |
-| Pulpit techniczny | lampki i klucze na ekranie, obsługa z klawiatury |
+| Terminal | 80x24 znaków na HDMI/VGA, klawiatura PC; 200 ostatnich wierszy można przewijać |
+| Pulpit techniczny | lampki i klucze na ekranie, obsługa z klawiatury, z listą klawiszy i monitorem pamięci |
 | Start z dyskietki | fabryczna dyskietka testowa (TP/T8K) startuje w symulacji i na prawdziwym MiSTerze |
 | Kompilacja Quartusem | kompiluje się dla DE10-Nano, wymagania czasowe spełnione |
-| System operacyjny CROOK-5 | startuje w symulacji z obrazu dysku z mera400.pl: pytania o godzinę i datę, logowanie jako BOSS, znak zachęty. Wypisuje to samo co w em400. |
+| System operacyjny CROOK-5 | startuje w symulacji z obrazu dysku z mera400.pl: pytania o godzinę i datę, logowanie jako BOSS, znak zachęty. Wypisuje to samo co w em400. Na prawdziwym MiSTerze uruchomiono HELP, LIST, PINF, USR, TM, CHD, EXM, MTC, CEMMA i BASIC. |
 
 ## Instalacja
 
@@ -42,7 +42,7 @@ danych, lampki stanu i przełącznik rejestrów.
 
 | Klawisz | Działanie |
 |---|---|
-| F1 | klawiatura na pulpit i z powrotem na terminal |
+| F1 | tryb klawiatury: pisanie na terminalu albo pulpit; pulpit pokazuje bieżący tryb |
 | F2 | START / STOP |
 | F3 | STEP (krok) |
 | F4 | MODE (tryb) |
@@ -53,9 +53,18 @@ danych, lampki stanu i przełącznik rejestrów.
 | F10 | BIN (wczytywanie binarne z urządzenia, którego rozkaz czytania jest w IC) |
 | F11 | OPRQ (zgłoszenie operatora) |
 | F12 | menu MiSTera |
+| Page Up, Page Down, kółko myszy | przewijają tekst terminala wstecz i w przód (pamiętanych jest 200 ostatnich wierszy) |
 
-Gdy klawiatura jest na pulpicie (F1): `0`-`9`, `A`-`F` wpisują cyfrę szesnastkową na klucze danych, Backspace
-je zeruje, strzałki obracają przełącznik rejestrów, `K` włącza i wyłącza zegar (CLOCK), `N` to STOP\*N.
+Gdy klawiatura jest na pulpicie (F1) albo gdy podczas pisania trzymany jest Alt: `Q W E R T Y U I` przełączają
+klucze danych 0-7, a `A S D F G H J K` klucze 8-15 (litera jest pokazana na pulpicie obok każdego klucza),
+Backspace opuszcza wszystkie klucze danych, strzałki obracają przełącznik rejestrów, `C` włącza i wyłącza zegar
+(CLOCK), `N` to STOP\*N. `M` bierze adres monitora pamięci z kluczy danych, `,` i `.` przesuwają go o 16 słów wstecz i w przód.
+Wpisanie znaku wraca do najnowszego tekstu terminala.
+
+Podczas pisania pulpit jest mały (5 wierszy pod 25 wierszami tekstu). Gdy klawiatura jest na pulpicie albo
+trzymany jest Alt, pulpit rośnie do 8 wierszy: wypisuje wtedy swoje klawisze i pokazuje monitor pamięci, czyli
+16 słów pamięci tak, jak są zapisane (adres 0 to pierwsze słowo pierwszego modułu Elwro; można pokazać pierwsze
+64k słów), czytanych na bieżąco podczas pracy maszyny.
 
 Na terminalu Caps Lock jest na początku włączony (większość programów MERY-400 oczekuje wielkich liter),
 Ctrl z literą wysyła znak sterujący, Delete wysyła DEL.
@@ -106,6 +115,8 @@ i 15:3 jako terminale. `HELP` wypisuje polecenia, `LIF` wypisuje zbiory.
 
 - `software/floptest.bin` zapisuje cztery sektory na Floppy 0, czyta je z powrotem i wypisuje
   `FLOPPY WRITE OK`. Zmienia obraz dyskietki.
+- `software/awptest.bin` wykonuje każdy rozkaz arytmometru (mnożenie, dzielenie, arytmetyka 32-bitowa
+  i zmiennoprzecinkowa) i przy każdym wypisuje `ok` albo `BAD`.
 
 W tym repozytorium nie ma oprogramowania MERY-400, poza przykładami w `software/`.
 

@@ -27,3 +27,11 @@ Changes of 2026-12-27, the MX-16 processor modifications. They follow the behavi
 - `pp.v`: with the modifications on, the timer raises interrupt 11 instead of 5, and serving a channel
   interrupt also masks the "extra" interrupt group (bit 4 of RM). New inputs `mod_present`, `mod_active`, `ir13`.
 - `pr.v`: new output `sr_bs` (the BS bit of the status register).
+
+Change of 2026-12-27, a fault found with BASIC under CROOK-5 on a real MiSTer:
+
+- `fps.v`: an AWP instruction that came right after another AWP instruction (for example NRF then AF) never
+  finished and the CPU could not be stopped. The state machine that gives the "AWP has done its job" pulse
+  waited for `puf` to go down before it could give the next one, and `puf` stays up when the next
+  instruction is an AWP one too. It now also gets ready when a new AWP job starts. `software/awptest.asm`
+  has such a chain; the tests of em400 always have another instruction after each AWP instruction.

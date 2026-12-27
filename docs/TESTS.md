@@ -82,7 +82,7 @@ feeds it PS/2 key codes and saves the picture. Checked this way:
 - `software/hello.bin` loaded through the program port: greeting, prompt, echo of typed text;
 - the same program in em400 1.0.1 (`sim/compare_em400.py`): both print the same bytes;
 - the echo program from the mera400-asm collection on device 15:0;
-- panel keys from the keyboard: hex digits into the data keys, the register selector, F1;
+- panel keys from the keyboard: the data keys one by one (also with Alt while typing), the register selector, F1; Page Up, Page Down and the wheel move the text;
 - "Boot from floppy 0" with the manufacturer's test floppy `tp-t8k.img`: 189 sectors go to memory through
   BIN, the program is in memory from address 0 and runs. The same after `hello.bin` has been running, and
   with the image going through the SD card side (`rtl/floppy_sd.sv`, option `-sdfloppy`) with 0.04 ms and
@@ -105,8 +105,8 @@ Winchester disk outside the em400 tests; sound.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. Newest build: 11,392 ALMs (27 %), 3,800,859 block memory bits (67 %),
-timing met (worst setup slack +0.63 ns, hold +0.23 ns). A build with 3 MEGA modules did not fit: a 16-bit word
+Quartus 17.0.2, DE10-Nano. Newest build: 11,721 ALMs (28 %), 3,923,739 block memory bits (69 %),
+timing met (worst setup slack +0.37 ns, hold +0.25 ns). A build with 3 MEGA modules did not fit: a 16-bit word
 uses only 8 of the 10 kbit of a memory block.
 
 ## On a real MiSTer
@@ -114,7 +114,7 @@ uses only 8 of the 10 kbit of a memory block.
 Done on 2026-12-27 on a DE10-Nano. `boot.rom`, the CROOK-5 image, `hello.bin` and `tp-t8k.img` were in
 `games/MERA400`; the keys were typed by a script through a virtual keyboard on the MiSTer.
 
-All of it with the released build `MERA400_20261227.rbf`, except where `MERA400_20261228.rbf` is named.
+All of it with the released build `MERA400_20261227.rbf`, except where another build is named.
 
 MX-16:
 
@@ -163,4 +163,25 @@ drive at 15:6 also starts and answers `TM`.
 
 ![CROOK-5 with an image in Floppy 0 on a real MiSTer](img/crook5-floppy-mister.png)
 
-Not checked on the MiSTer: other CROOK-5 programs, a real PS/2 or USB keyboard, the analogue video output.
+CROOK-5 programs, with `MERA400_20261228.rbf`: `HELP` (with its index), `LIST,COPL.MAC`, `PINF` (all error
+counters 0), `USR`, `TM`, `CHD` and `CHD,D` (read both disk areas whole), the editor `EXM,COPL.MAC` (`L`, `Q`),
+`MTC` and `CEMMA` gave the same screens as em400 1.0.1 with the same commands. BASIC did not: it took
+commands without numbers (`LIST`, `BYE`) and stopped at the first program line, and the CPU could not be
+stopped from the panel. The simulation showed the same and where: BASIC runs NRF and then AF, and an AWP
+instruction right after another AWP instruction never finished (see `rtl/mera400f/README.md`). No test of
+em400 has two AWP instructions in a row. With the fix, in `MERA400_20261229.rbf`, BASIC took a program of
+four lines, listed it and ran it with the same output as em400, and `software/awptest.bin`, which runs each
+AWP instruction and six in a row, printed `ok` for all of them. The em400 tests give the same result after
+the fix as before it.
+
+![BASIC under CROOK-5 on a real MiSTer](img/crook5-basic-mister.png)
+
+Keyboard and panel, with `MERA400_20261229.rbf`: Alt with `Q`, `K`, `D` moved data keys 0, 15 and 10 while
+the terminal took no character; F1 showed the large panel with the list of keys and the memory monitor,
+which showed the memory of the running CROOK-5; `M` took the address from the data keys and Backspace put
+them down; Page Up, Page Down and the mouse wheel (turned by a script) moved the text back and forward.
+
+![The panel with its keys and the memory monitor on a real MiSTer](img/panel-monitor-mister.png)
+
+Not checked on the MiSTer: the CROOK-5 programs EDIT and FORMA and the FORTRAN compiler, a real PS/2 or USB
+keyboard and mouse, the analogue video output.

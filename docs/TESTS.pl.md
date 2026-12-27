@@ -81,7 +81,7 @@ zegara, podaje jej kody klawiszy PS/2 i zapisuje obraz. Sprawdzono w ten sposób
 - `software/hello.bin` załadowany przez port programu: powitanie, znak zachęty, echo pisanego tekstu;
 - ten sam program w em400 1.0.1 (`sim/compare_em400.py`): oba wypisują te same bajty;
 - program echo ze zbioru mera400-asm na urządzeniu 15:0;
-- klucze pulpitu z klawiatury: cyfry szesnastkowe na klucze danych, przełącznik rejestrów, F1;
+- klucze pulpitu z klawiatury: klucze danych pojedynczo (także z Altem podczas pisania), przełącznik rejestrów, F1; Page Up, Page Down i kółko myszy przewijają tekst;
 - "Boot from floppy 0" z fabryczną dyskietką testową `tp-t8k.img`: 189 sektorów trafia do pamięci przez BIN,
   program jest w pamięci od adresu 0 i działa. Tak samo po tym, jak działał `hello.bin`, i z obrazem
   czytanym przez stronę karty SD (`rtl/floppy_sd.sv`, opcja `-sdfloppy`) przy 0,04 ms i 10 ms na blok;
@@ -103,8 +103,8 @@ dysk Winchester poza testami em400; dźwięku.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. Najnowsza kompilacja: 11 392 ALM (27 %), 3 800 859 bitów pamięci blokowej
-(67 %), wymagania czasowe spełnione (najgorszy zapas setup +0,63 ns, hold +0,23 ns). Wersja z 3 modułami MEGA nie
+Quartus 17.0.2, DE10-Nano. Najnowsza kompilacja: 11 721 ALM (28 %), 3 923 739 bitów pamięci blokowej
+(69 %), wymagania czasowe spełnione (najgorszy zapas setup +0,37 ns, hold +0,25 ns). Wersja z 3 modułami MEGA nie
 zmieściła się: 16-bitowe słowo zajmuje tylko 8 z 10 kbit bloku pamięci.
 
 ## Na prawdziwym MiSTerze
@@ -112,7 +112,7 @@ zmieściła się: 16-bitowe słowo zajmuje tylko 8 z 10 kbit bloku pamięci.
 Zrobione 2026-12-27 na DE10-Nano. `boot.rom`, obraz CROOK-5, `hello.bin` i `tp-t8k.img` były
 w `games/MERA400`; klawisze wpisywał skrypt przez wirtualną klawiaturę na MiSTerze.
 
-Wszystko z wydaną kompilacją `MERA400_20261227.rbf`, poza miejscami, gdzie wymieniono `MERA400_20261228.rbf`.
+Wszystko z wydaną kompilacją `MERA400_20261227.rbf`, poza miejscami, gdzie wymieniono inną.
 
 MX-16:
 
@@ -162,5 +162,25 @@ z dyskietką w stacji na 15:6 też startuje i odpowiada na `TM`.
 
 ![CROOK-5 z obrazem we Floppy 0 na prawdziwym MiSTerze](img/crook5-floppy-mister.png)
 
-Nie sprawdzono na MiSTerze: innych programów CROOK-5, prawdziwej klawiatury PS/2 lub USB, analogowego
-wyjścia obrazu.
+Programy CROOK-5, z `MERA400_20261228.rbf`: `HELP` (ze skorowidzem), `LIST,COPL.MAC`, `PINF` (wszystkie
+liczniki błędów 0), `USR`, `TM`, `CHD` i `CHD,D` (czytają w całości oba obszary dysku), edytor `EXM,COPL.MAC`
+(`L`, `Q`), `MTC` i `CEMMA` dały te same ekrany co em400 1.0.1 po tych samych zleceniach. BASIC nie:
+przyjmował polecenia bez liczb (`LIST`, `BYE`) i stawał na pierwszym wierszu programu, a procesora nie dało
+się zatrzymać z pulpitu. Symulacja pokazała to samo i miejsce: BASIC wykonuje NRF, a zaraz potem AF, a rozkaz
+AWP następujący bezpośrednio po innym rozkazie AWP nigdy się nie kończył (patrz `rtl/mera400f/README.md`).
+Żaden test em400 nie ma dwóch rozkazów AWP pod rząd. Po poprawce, w `MERA400_20261229.rbf`, BASIC przyjął
+program z czterech wierszy, wylistował go i wykonał z tym samym wynikiem co em400, a `software/awptest.bin`,
+który wykonuje każdy rozkaz AWP i sześć pod rząd, wypisał `ok` przy wszystkich. Testy em400 dają po
+poprawce ten sam wynik co przed nią.
+
+![BASIC pod CROOK-5 na prawdziwym MiSTerze](img/crook5-basic-mister.png)
+
+Klawiatura i pulpit, z `MERA400_20261229.rbf`: Alt z `Q`, `K`, `D` przełączył klucze danych 0, 15 i 10,
+a terminal nie dostał żadnego znaku; F1 pokazał duży pulpit z listą klawiszy i monitorem pamięci, który
+pokazywał pamięć pracującego CROOK-5; `M` wziął adres z kluczy danych, a Backspace je opuścił; Page Up,
+Page Down i kółko myszy (obracane skryptem) przewijały tekst wstecz i w przód.
+
+![Pulpit z klawiszami i monitorem pamięci na prawdziwym MiSTerze](img/panel-monitor-mister.png)
+
+Nie sprawdzono na MiSTerze: programów CROOK-5 EDIT i FORMA ani kompilatora FORTRAN, prawdziwej klawiatury
+i myszy PS/2 lub USB, analogowego wyjścia obrazu.

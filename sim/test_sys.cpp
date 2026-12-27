@@ -193,6 +193,15 @@ int main(int argc, char **argv)
 			for (; t; t = strtok(0, " ")) {
 				if (fkeys.count(t)) key(fkeys.at(t));
 				else if (!strcmp(t, "<")) key(0x6B, true); else if (!strcmp(t, ">")) key(0x74, true);
+				else if (!strcmp(t, "PGUP")) key(0x7D, true); else if (!strcmp(t, "PGDN")) key(0x7A, true);
+				else if (!strcmp(t, "WUP") || !strcmp(t, "WDN")) { top->wheel = t[1] == 'U' ? 0xff : 1; top->wheel_stb = 1; tick(); top->wheel_stb = 0; }
+				else if (!strcmp(t, "ALT")) { top->ps2_key = (top->ps2_key ^ 0x400) & 0x400 | 0x200 | 0x11; ms(1); }     // held until "alt"
+				else if (!strcmp(t, "alt")) { top->ps2_key = (top->ps2_key ^ 0x400) & 0x400 | 0x11; ms(1); }
+				else if (strspn(t, "0123456789abcdef") == strlen(t)) {      // a hex word: all data keys down, then up those that are 1
+					static const int sw[] = {0x15,0x1D,0x24,0x2D,0x2C,0x35,0x3C,0x43,0x1C,0x1B,0x23,0x2B,0x34,0x33,0x3B,0x42};
+					unsigned v = strtoul(t, 0, 16); key(0x66);
+					for (int b = 0; b < 16; b++) if (v & (0x8000 >> b)) key(sw[b]);
+				}
 				else type(t);
 				ms(1);
 			}

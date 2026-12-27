@@ -4,6 +4,7 @@ module sim_top
 	input         clk,
 	input         reset,
 	input  [10:0] ps2_key,
+	input         wheel_stb, input signed [7:0] wheel,
 	input         load_begin, load_end, boot,
 	input  [16:0] ext_addr, input [15:0] ext_din, input ext_we,
 	input         local_echo,
@@ -53,9 +54,14 @@ module sim_top
 		.fn(fn), .fn_v(fn_v), .fn_trig(fn_trig), .keys(keys), .keys_trig(keys_trig),
 		.rotary(rotary), .rotary_trig(rotary_trig), .work(work)
 	);
+	wire signed [7:0] scroll;
+	wire scroll_stb, scroll_home, help;
+	wire [15:0] mon_addr, mon_data;
+	wire [3:0] mon_idx;
 	keyboard keyboard
 	(
-		.clk(clk), .reset(reset), .ps2_key(ps2_key), .ch_out(kb_char), .char_stb(kb_stb), .focus(focus),
+		.clk(clk), .reset(reset), .ps2_key(ps2_key),
+		.wheel_stb(wheel_stb), .wheel(wheel), .mon_addr(mon_addr), .help(help), .scroll(scroll), .scroll_stb(scroll_stb), .scroll_home(scroll_home), .ch_out(kb_char), .char_stb(kb_stb), .focus(focus),
 		.fn(kb_fn), .fn_v(kb_fn_v), .fn_trig(kb_fn_trig), .keys(kb_keys), .keys_trig(kb_keys_trig),
 		.rotary(kb_rotary), .rotary_trig(kb_rotary_trig), .keys_cur(keys_pos), .rotary_cur(rotary_pos), .work(work), .mode(indicators[0]), .clock_on(indicators[2])
 	);
@@ -70,7 +76,7 @@ module sim_top
 		.term_rx_data(kb_char), .term_rx_stb(kb_stb),
 		.s_rd(s_rd), .s_wr(s_wr), .s_prep(s_prep), .s_drive(s_drive), .s_lsn(s_lsn), .s_done(fsd_en ? q_done : s_done), .s_err(fsd_en ? q_err : s_err),
 		.b_addr(b_addr), .b_we(b_we), .b_wdata(b_wdata), .b_rdata(fsd_en ? q_rdata : b_rdata), .motor(),
-		.ext_addr({4'd0, ext_addr}), .ext_din(ext_din), .ext_we(ext_we), .ext_dout(),
+		.ext_addr(ext_we ? {4'd0, ext_addr} : {5'd0, mon_addr + mon_idx}), .ext_din(ext_din), .ext_we(ext_we), .ext_dout(mon_data),
 		.elwro_cnt(mx16 ? 3'd1 : 3'd2), .mega_en(mx16), .cpu_mod(mx16), .multix_en(mx16), .multix_fast(1'b0),
 		.prom_addr(prom_addr), .prom_din(prom_din), .prom_we(prom_we),
 		.hd_ready(hd_ready), .hd_line(5'd28), .hd_lba(hd_lba), .hd_rd(hd_rd), .hd_wr(hd_wr), .hd_ack(hd_ack),
@@ -79,7 +85,8 @@ module sim_top
 	terminal #(.CLK_HZ(50_000_000)) terminal
 	(
 		.clk(clk), .reset(reset), .tx_data(t_data), .tx_stb(t_stb), .tx_done(t_done), .speed(speed), .bell(bell),
-		.leds(leds), .keys(keys_pos), .indicators(indicators), .rotary(rotary_pos), .focus(focus),
+		.leds(leds), .keys(keys_pos), .indicators(indicators), .rotary(rotary_pos), .focus(focus), .help(help), .mon_addr(mon_addr), .mon_idx(mon_idx), .mon_data(mon_data),
+		.scroll(scroll), .scroll_stb(scroll_stb), .scroll_home(scroll_home),
 		.colour(colour), .ce_pix(ce_pix), .r(r), .g(g), .b(b), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank)
 	);
 

@@ -1,21 +1,31 @@
 // MERA-400 for MiSTer: PC keyboard -> terminal characters and control panel keys.
 // License: GPL-2.0 or later.
 //
-// F1 moves the keyboard between the terminal and the panel. With the keyboard on the panel:
-// 0-9 A-F shift a hex digit into the data keys, arrows turn the register selector,
-// K = CLOCK, N = STOP*N, Backspace clears the data keys.
+// F1 moves the keyboard between the terminal (typing) and the panel. With the keyboard on the
+// panel, or with Alt held down while typing: Q W E R T Y U I move data keys 0-7 and
+// A S D F G H J K data keys 8-15, the arrows turn the register selector, C = CLOCK,
+// N = STOP*N, Backspace puts all data keys down, M takes the address of the memory monitor from
+// the data keys, comma and full stop move it 16 words back and forward.
 // Always: F2 START/STOP, F3 STEP, F4 MODE, F5 CLEAR, F6 LOAD, F7 FETCH, F8 STORE,
-// F9 CYCLE, F10 BIN, F11 OPRQ.
+// F9 CYCLE, F10 BIN, F11 OPRQ; Page Up, Page Down and the mouse wheel move the terminal text.
 module keyboard
 (
 	input            clk,
 	input            reset,
 	input     [10:0] ps2_key,     // MiSTer: [10] toggles on an event, [9] pressed, [8] extended, [7:0] code
+	input            wheel_stb,   // the mouse wheel has moved
+	input signed [7:0] wheel,     // by this much; MiSTer gives a negative number when the wheel is turned away from the user
+
+	output reg signed [7:0] scroll,   // terminal text: lines back (+) or forward (-)
+	output reg       scroll_stb,
+	output reg       scroll_home,     // back to the newest text
 
 	output reg [7:0] ch_out,       // to the terminal line
 	output reg       char_stb,
 
 	output reg       focus,       // keyboard is on the panel
+	output           help,        // on the panel now (F1 or Alt): the panel shows its keys
+	output reg [15:0] mon_addr,   // first word of the memory monitor
 	output reg [3:0] fn,
 	output reg       fn_v,
 	output reg       fn_trig,
@@ -28,7 +38,18 @@ module keyboard
 	input            work,        // current START position (RUN lamp is not enough: WAIT, STOP)
 	input            mode, clock_on
 );
-	reg old, shift_l, shift_r, ctrl, caps = 1;
+	reg old, shift_l, shift_r, ctrl, alt_l, alt_r, caps = 1;
+	wire panel = focus | alt_l | alt_r;
+	assign help = panel;
+
+	reg [4:0] sw;         // data key moved by this key: 16 = none
+	always @* case (code)
+		8'h15: sw = 0;  8'h1D: sw = 1;  8'h24: sw = 2;  8'h2D: sw = 3;    // Q W E R
+		8'h2C: sw = 4;  8'h35: sw = 5;  8'h3C: sw = 6;  8'h43: sw = 7;    // T Y U I
+		8'h1C: sw = 8;  8'h1B: sw = 9;  8'h23: sw = 10; 8'h2B: sw = 11;   // A S D F
+		8'h34: sw = 12; 8'h33: sw = 13; 8'h3B: sw = 14; 8'h42: sw = 15;   // G H J K
+		default: sw = 16;
+	endcase
 	wire shift = shift_l | shift_r;
 	wire pressed = ps2_key[9], ext = ps2_key[8];
 	wire [7:0] code = ps2_key[7:0];
@@ -74,21 +95,21 @@ module keyboard
 
 	wire [7:0] plain = (letter ? (shift ^ caps) : shift) ? hi : lo;
 	wire [7:0] ascii = ctrl && plain >= 8'h40 ? {3'b000, plain[4:0]} : plain;
-	wire hex = (lo >= "0" && lo <= "9") || (lo >= "a" && lo <= "f");
-	wire [3:0] digit = lo <= "9" ? lo[3:0] : lo[3:0] + 4'd9;
 
 	task key(input [3:0] k, input v);
 		begin fn <= k; fn_v <= v; fn_trig <= 1; end
 	endtask
 
 	always @(posedge clk) begin
-		char_stb <= 0; fn_trig <= 0; keys_trig <= 0; rotary_trig <= 0;
+		char_stb <= 0; fn_trig <= 0; keys_trig <= 0; rotary_trig <= 0; scroll_stb <= 0; scroll_home <= 0;
+		if (wheel_stb && wheel != 0) begin scroll <= wheel[7] ? 8'sd3 : -8'sd3; scroll_stb <= 1; end
 		old <= ps2_key[10];
 		if (old != ps2_key[10]) begin
 			case (code)
 				8'h12: if (!ext) shift_l <= pressed;
 				8'h59: shift_r <= pressed;
 				8'h14: ctrl <= pressed;
+				8'h11: if (ext) alt_r <= pressed; else alt_l <= pressed;
 				default: ;
 			endcase
 			if (pressed) begin
@@ -106,19 +127,24 @@ module keyboard
 					8'h09: key(4'd9, 1'b1);          // F10 BIN
 					8'h78: key(4'd10, 1'b1);         // F11 OPRQ
 					default:
-						if (!focus) begin
-							if (ascii != 0 && !(ext && code != 8'h5A && code != 8'h4A && code != 8'h71)) begin ch_out <= ascii; char_stb <= 1; end
+						if (ext && code == 8'h7D) begin scroll <= 8'sd12; scroll_stb <= 1; end          // Page Up
+						else if (ext && code == 8'h7A) begin scroll <= -8'sd12; scroll_stb <= 1; end    // Page Down
+						else if (!panel) begin
+							if (ascii != 0 && !(ext && code != 8'h5A && code != 8'h4A && code != 8'h71)) begin ch_out <= ascii; char_stb <= 1; scroll_home <= 1; end
 						end else begin
 							if (ext && (code == 8'h6B || code == 8'h72)) begin rotary <= rotary_cur == 0 ? 4'd14 : rotary_cur - 1'd1; rotary_trig <= 1; end
 							else if (ext && (code == 8'h74 || code == 8'h75)) begin rotary <= rotary_cur >= 14 ? 4'd0 : rotary_cur + 1'd1; rotary_trig <= 1; end
-							else if (!ext && hex) begin keys <= {keys_cur[11:0], digit}; keys_trig <= 1; end
+							else if (!ext && !sw[4]) begin keys <= keys_cur ^ (16'h8000 >> sw[3:0]); keys_trig <= 1; end
 							else if (code == 8'h66) begin keys <= 0; keys_trig <= 1; end
-							else if (lo == "k") key(4'd2, ~clock_on);
+							else if (lo == "c") key(4'd2, ~clock_on);
+							else if (lo == "m") mon_addr <= keys_cur;
+							else if (lo == ",") mon_addr <= mon_addr - 16'd16;
+							else if (lo == ".") mon_addr <= mon_addr + 16'd16;
 							else if (lo == "n") key(4'd3, 1'b1);
 						end
 				endcase
 			end
 		end
-		if (reset) begin focus <= 0; shift_l <= 0; shift_r <= 0; ctrl <= 0; end
+		if (reset) begin focus <= 0; shift_l <= 0; shift_r <= 0; ctrl <= 0; alt_l <= 0; alt_r <= 0; mon_addr <= 0; end
 	end
 endmodule

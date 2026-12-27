@@ -196,7 +196,8 @@ module fps(
 		case (ekc_state)
 			EKCS_IDLE: if (ldstate_fp & d_ekc) ekc_state <= EKCS_EKC;
 			EKCS_EKC: ekc_state <= EKCS_WAIT;
-			EKCS_WAIT: if (~puf) ekc_state <= EKCS_IDLE;
+			// pre_start: an AWP instruction right after another one never takes puf down in between
+			EKCS_WAIT: if (~puf | pre_start) ekc_state <= EKCS_IDLE;
 		endcase
 	end
 

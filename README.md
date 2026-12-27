@@ -13,7 +13,7 @@ peripheral processor with a Winchester disk, which is what the CROOK-5 operating
 
 ## State
 
-**Tested mostly in simulation.** On a real MiSTer (DE10-Nano) these were checked: program loading and the terminal, booting the test floppy, and the MX-16 machine booting CROOK-5 from the Winchester image (see [docs/TESTS.md](docs/TESTS.md)).
+**Tested in simulation and on a real MiSTer (DE10-Nano).** On the MiSTer these were checked: program loading and the terminal, booting the test floppy, writing to a floppy and to the Winchester disk, the MX-16 machine booting CROOK-5 from the Winchester image, and CROOK-5 programs, BASIC among them (see [docs/TESTS.md](docs/TESTS.md)).
 
 | Part | State |
 |---|---|
@@ -22,11 +22,11 @@ peripheral processor with a Winchester disk, which is what the CROOK-5 operating
 | MX-16 processor changes | 17-bit byte addressing, timer on interrupt 11, switched on by the CRON instruction; 9 of the 10 em400 tests pass, the tenth relies on an order of memory accesses that the gate-level CPU does not have ([details](docs/TESTS.md)) |
 | MULTIX with a Winchester disk | a small RISC-V processor (PicoRV32) runs a program that does what the MULTIX of em400 does; all 35 em400 tests pass |
 | Character channel 15 | UZ-DAT terminal controller (device 4 or 0), UZ-FX controller with four SP45DE 8" floppy drives (device 2; device 6 in the MX-16); all 20 em400 tests of them pass |
-| Terminal | 80x25 characters on HDMI/VGA, PC keyboard |
-| Control panel | lamps and keys on the screen, worked from the keyboard |
+| Terminal | 80x24 characters on HDMI/VGA, PC keyboard; the last 200 lines can be scrolled back |
+| Control panel | lamps and keys on the screen, worked from the keyboard, with a list of its keys and a memory monitor |
 | Booting | the manufacturer's test floppy (TP/T8K) boots in simulation and on a real MiSTer |
 | Quartus build | compiles for the DE10-Nano, timing met |
-| CROOK-5 operating system | boots in simulation from the disk image of mera400.pl: time and date questions, login as BOSS, the command prompt. What it prints is the same as in em400. |
+| CROOK-5 operating system | boots in simulation from the disk image of mera400.pl: time and date questions, login as BOSS, the command prompt. What it prints is the same as in em400. On a real MiSTer HELP, LIST, PINF, USR, TM, CHD, EXM, MTC, CEMMA and BASIC were run. |
 
 ## Installation
 
@@ -42,7 +42,7 @@ the data keys, the state lamps and the register selector.
 
 | Key | Action |
 |---|---|
-| F1 | keyboard to the control panel, and back to the terminal |
+| F1 | keyboard mode: typing on the terminal, or the control panel; the panel shows the current mode |
 | F2 | START / STOP |
 | F3 | STEP |
 | F4 | MODE |
@@ -53,9 +53,18 @@ the data keys, the state lamps and the register selector.
 | F10 | BIN (binary load from the device whose READ command is in IC) |
 | F11 | OPRQ |
 | F12 | MiSTer menu |
+| Page Up, Page Down, mouse wheel | move the terminal text back and forward (the last 200 lines are kept) |
 
-With the keyboard on the panel (F1): `0`-`9`, `A`-`F` enter a hex digit into the data keys, Backspace clears
-them, the arrow keys turn the register selector, `K` switches the timer (CLOCK), `N` is STOP\*N.
+With the keyboard on the panel (F1), or with Alt held down while typing: `Q W E R T Y U I` move data keys
+0-7 and `A S D F G H J K` data keys 8-15 (the letter is shown next to each key on the panel), Backspace puts
+all data keys down, the arrow keys turn the register selector, `C` switches the timer (CLOCK), `N` is STOP\*N.
+`M` takes the address of the memory monitor from the data keys, `,` and `.` move it 16 words back and forward.
+Typing a character returns the terminal to the newest text.
+
+While typing the panel is small (5 rows under 25 rows of text). With the keyboard on the panel, or while Alt
+is held, it grows to 8 rows: it then lists its keys and shows the memory monitor, 16 words of memory as they
+are stored (address 0 is the first word of the first Elwro module; the first 64k words can be shown), read
+live while the machine runs.
 
 On the terminal, Caps Lock is on at the start (most MERA-400 programs expect capital letters), Ctrl with
 a letter sends a control character, Delete sends DEL.
@@ -104,6 +113,8 @@ and 15:3 as terminals. `HELP` lists the commands; `LIF` lists the files.
   a program talks to the terminal.
 
 - `software/floptest.bin` writes four sectors on Floppy 0, reads them back and prints `FLOPPY WRITE OK`.
+- `software/awptest.bin` runs every instruction of the arithmetic unit (multiply, divide, 32-bit and
+  floating-point arithmetic) and prints `ok` or `BAD` for each.
   It changes the floppy image.
 
 No MERA-400 software is in this repository, except the examples in `software/`.
