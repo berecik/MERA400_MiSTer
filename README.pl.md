@@ -19,7 +19,7 @@ z dyskiem Winchester, czyli to, czego potrzebuje system operacyjny CROOK-5.
 
 | Część | Stan |
 |---|---|
-| Procesor z arytmetyką zmiennoprzecinkową (AWP) | w symulacji przechodzi 347 z 352 programów testowych em400, które ta maszyna może wykonać, w tym fabryczne testy procesora TP, TPZ i T8K. Cztery z pięciu, które nie przechodzą, to przypadki zaokrągleń dodawania i odejmowania zmiennoprzecinkowego. Kolejne 23 wymagają sprzętu, którego tu nie ma ([szczegóły](docs/TESTS.pl.md)). |
+| Procesor z arytmetyką zmiennoprzecinkową (AWP) | w symulacji przechodzi 353 z 358 programów testowych em400, które ta maszyna może wykonać, w tym fabryczne testy procesora TP, TPZ i T8K. Cztery z pięciu, które nie przechodzą, to przypadki zaokrągleń dodawania i odejmowania zmiennoprzecinkowego. Kolejne 17 wymaga sprzętu, którego tu nie ma ([szczegóły](docs/TESTS.pl.md)). |
 | Pamięć | MERA-400: 64 k słów (dwa moduły Elwro po 32 k). MX-16: 32 k słów Elwro i 128 k słów MEGA (dwa moduły) z PROM-em startowym. Mapę stron ustawia program. |
 | Zmiany procesora MX-16 | 17-bitowe adresowanie bajtów, zegar na przerwaniu 11, włączane rozkazem CRON; przechodzi 9 z 10 testów em400, dziesiąty zależy od kolejności dostępów do pamięci, której procesor odtworzony z bramek nie ma ([szczegóły](docs/TESTS.pl.md)) |
 | MULTIX z dyskiem Winchester | mały procesor RISC-V (PicoRV32) wykonuje program, który robi to, co MULTIX w em400; przechodzi wszystkie 35 testów em400 |
@@ -80,16 +80,22 @@ Menu (F12):
 - **Winchester (MX-16)**: surowy obraz dysku, 20 152 320 bajtów (615 cylindrów, 4 głowice, 16 sektorów po
   512 bajtów), taki jak w em400. Wybranie obrazu uruchamia MX-16 od nowa.
 - **MEGA PROM (MX-16)**: ładuje inny plik PROM-u; `boot.rom` z `games/MERA400` ładuje się przy starcie.
+  W pliku jest PROM pamięci MEGA, a za nim PROM zegara czasu rzeczywistego.
 - **Floppy 0-3**: surowe obrazy dyskietek 8", 256 256 bajtów (77 ścieżek po 26 sektorów po 128 bajtów).
 - **Boot from floppy 0**: robi to, co robił operator: CLEAR, AR = 0, rozkaz czytania dyskietki do IC, BIN, potem
   IC = 0 i START.
 - **Load program**: plik `.bin` trafia do pamięci od adresu 0 (dwa bajty na słowo, starszy pierwszy: wyjście
   "raw" asemblera emas) i jest uruchamiany.
 - **Local echo** (echo lokalne): pokazuje to, co piszesz. CROOK-5 go potrzebuje (nie odsyła wpisanych
-  znaków); programy, które same robią echo, jak `hello.bin`, nie.
+  znaków); programy, które same robią echo, jak `hello.bin`, nie. **Auto** włącza je w MX-16 i wyłącza
+  w MERA-400.
 - **Terminal device**: 15:4 (jak w CROOK-5 i em400) albo 15:0 (jak w niektórych małych programach).
 - **Speed** (szybkość): Fastest (około 5 razy szybciej niż oryginał) albo Original (blisko prawdziwej maszyny:
   około 2,6 µs na prosty rozkaz).
+- **Real-time clock** (zegar czasu rzeczywistego): zegar MECLO-400 jako urządzenie 15:0. Bierze datę
+  i godzinę z MiSTera (z jego płytki RTC albo z sieci), a CROOK-5 startuje z nimi i o nic nie pyta. Zegar jest
+  tylko wtedy, gdy `boot.rom` zawiera PROM zegara (CROOK-5 ładuje z niego swój program obsługi zegara)
+  i terminal nie jest urządzeniem 15:0. Zegar nie ma roku: CROOK-5 pokazuje rok zapisany na swoim dysku.
 - **Timer after reset** (zegar po zerowaniu), **Terminal speed** (szybkość terminala), **Screen colour**
   (kolor ekranu).
 
@@ -97,13 +103,17 @@ Menu (F12):
 
 ## CROOK-5
 
-1. Uruchom `get_mera400_files.sh` na MiSTerze. Tworzy `boot.rom` (PROM pamięci MEGA, wzięty ze źródeł em400)
+1. Uruchom `get_mera400_files.sh` na MiSTerze. Tworzy `boot.rom` (PROM pamięci MEGA i PROM zegara, wzięte
+   ze źródeł em400; `boot.rom` zrobiony tym skryptem przed 2026-12-27 nie ma PROM-u zegara i zostanie zastąpiony)
    i pobiera `crook5-p8f-1.1.1.img` z [mera400.pl](https://mera400.pl). Żadnego z tych plików nie ma
    w repozytorium. Na PC to samo robi `tools/get_sources.sh`, do folderu `zrodla/`.
 2. Oba pliki muszą być w `games/MERA400` na karcie SD (skrypt je tam wkłada).
-3. W menu ustaw **Machine: MX-16** i **Local echo: On** oraz wybierz obraz w **Winchester (MX-16)**.
-4. CROOK-5 pyta `SET TIME ,PLEASE :`. Podaj godzinę i minuty rozdzielone spacją, na przykład `12 00`,
-   a na pytanie o datę odpowiedz Enterem (albo datą w pokazanej postaci).
+3. W menu ustaw **Machine: MX-16** i wybierz obraz w **Winchester (MX-16)**. (Do wydania 20261229 trzeba
+   też ustawić **Local echo: On**, inaczej nie widać wpisywanego tekstu.)
+4. Z zegarem czasu rzeczywistego CROOK-5 bierze czas z niego. Bez zegara (Real-time clock: Off, starszy
+   `boot.rom` albo wydanie sprzed 20261230) CROOK-5 pyta `SET TIME ,PLEASE :`. Podaj godzinę i minuty
+   rozdzielone spacją, na przykład `12 00`, a na pytanie o datę odpowiedz Enterem (albo datą w pokazanej
+   postaci).
 5. Na `I'M CROOK-5 AND WHO ARE YOU ?` wpisz `BOSS` (albo `LIBRAR`); hasła nie ma.
 
 Przy pytaniach pisz powoli: system przyjmuje znak tylko wtedy, gdy na niego czeka. Zmiany są zapisywane
@@ -128,11 +138,12 @@ W tym repozytorium nie ma oprogramowania MERY-400, poza przykładami w `software
 
 | Plik | Co się zmieniło |
 |---|---|
+| `MERA400_20261230.rbf` | Zegar czasu rzeczywistego (MECLO-400) ustawiany z MiSTera: CROOK-5 startuje z prawdziwą datą i godziną; potrzebny jest nowy `boot.rom` (uruchom ponownie `get_mera400_files.sh`). Echo lokalne ma ustawienie Auto, domyślne: włączone w MX-16, więc tekst wpisywany w CROOK-5 widać bez wchodzenia do menu. |
 | `MERA400_20261229.rbf` | Rozkazy zmiennoprzecinkowe pod rząd nie zawieszają już procesora (BASIC pod CROOK-5 działa). Alt+klawisz obsługuje pulpit, pojedyncze klucze danych, lista klawiszy i monitor pamięci na pulpicie, przewijanie tekstu terminala. |
 | `MERA400_20261228.rbf` | W MX-16 sterownik dyskietek jest urządzeniem 15:6, więc CROOK-5 startuje z dyskietką w stacji. |
 | `MERA400_20261227.rbf` | Pierwsze wydanie: MERA-400 i MX-16 z CROOK-5; poprawiony start z dyskietki po wcześniejszym uruchomieniu programu. |
 
-Liczba to numer wydania w postaci daty; wszystkie trzy zbudowano 2026-12-27.
+Liczba to numer wydania w postaci daty; wszystkie zbudowano 2026-12-27.
 
 ## Foldery
 

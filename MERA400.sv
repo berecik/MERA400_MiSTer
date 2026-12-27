@@ -33,8 +33,9 @@ localparam CONF_STR = {
 	"F1,BIN,Load program;",
 	"O[7],Start loaded program,Yes,No;",
 	"O[8],Terminal device,15:4,15:0;",
-	"O[12],Local echo,Off,On;",
+	"O[14:13],Local echo,Auto,On,Off;",
 	"O[10],Timer after reset,Off,On;",
+	"O[15],Real-time clock,On,Off;",
 	"-;",
 	"O[2:1],Terminal speed,9600 baud,2400 baud,300 baud,Fastest;",
 	"O[4:3],Screen colour,Green,Amber,White;",
@@ -67,7 +68,7 @@ wire         hd_busy;
 hps_io #(.CONF_STR(CONF_STR), .VDNUM(5)) hps_io
 (
 	.clk_sys(clk_sys), .HPS_BUS(HPS_BUS), .EXT_BUS(), .gamma_bus(gamma_bus),
-	.forced_scandoubler(forced_scandoubler), .buttons(buttons), .status(status), .status_menumask(16'd0),
+	.forced_scandoubler(forced_scandoubler), .buttons(buttons), .status(status), .status_menumask(16'd0), .RTC(rtc),
 	.ioctl_download(ioctl_download), .ioctl_wr(ioctl_wr), .ioctl_index(ioctl_index), .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout), .ioctl_wait(1'b0),
 	.img_mounted(img_mounted), .img_readonly(img_readonly), .img_size(img_size),
 	.sd_lba('{sd_lba, sd_lba, sd_lba, sd_lba, hd_lba}), .sd_blk_cnt('{6'd0, 6'd0, 6'd0, 6'd0, 6'd0}), .sd_rd(sd_rd), .sd_wr(sd_wr), .sd_ack(sd_ack),
@@ -115,8 +116,12 @@ always @(posedge clk_sys) reset <= RESET | status[0] | buttons[1] | ~pll_locked 
 reg hd_ready = 0;
 always @(posedge clk_sys) if (img_mounted[4]) hd_ready <= img_size >= 64'd20152320;
 
-// MEGA PROM (boot.rom, or chosen in the menu): 4096 words, the high byte first
+// MEGA PROM (boot.rom, or chosen in the menu): 4096 words, the high byte first;
+// after it, from byte 8192, the 256 bytes of the PROM of the real-time clock. Without them there is no clock
+// (CROOK-5 loads its clock driver from that PROM and does not start when it is empty).
 reg [15:0] prom_din; reg [11:0] prom_addr; reg prom_we;
+reg  [7:0] cprom_din, cprom_addr; reg cprom_we, cprom_ok;
+wire [64:0] rtc;
 
 // ---- program file -> memory, from address 0; a word is two bytes, the high one first ------
 wire loading = ioctl_download && ioctl_index[5:0] == 1;
@@ -132,6 +137,11 @@ always @(posedge clk_sys) begin
 	if (prom_loading & ioctl_wr) begin
 		if (!ioctl_addr[0]) hi_byte <= ioctl_dout;
 		else begin prom_din <= {hi_byte, ioctl_dout}; prom_addr <= ioctl_addr[12:1]; prom_we <= !ioctl_addr[26:13]; end
+	end
+	cprom_we <= 0;
+	if (prom_loading & ioctl_wr) begin
+		if (ioctl_addr == 0) cprom_ok <= 0;
+		if (ioctl_addr[26:8] == 19'h20) begin cprom_din <= ioctl_dout; cprom_addr <= ioctl_addr[7:0]; cprom_we <= 1; cprom_ok <= 1; end
 	end
 end
 
@@ -169,7 +179,7 @@ wire        tx_stb, tx_done, t_stb, t_done;
 wire  [7:0] t_data;
 echo echo
 (
-	.clk(clk_sys), .reset(reset), .en(status[12]),
+	.clk(clk_sys), .reset(reset), .en(status[14:13] == 2'd1 || (status[14:13] == 2'd0 && mx16)),      // Auto: on in the MX-16, whose CROOK-5 does not echo
 	.m_data(tx_data), .m_stb(tx_stb), .m_done(tx_done), .k_data(kb_char), .k_stb(kb_stb),
 	.t_data(t_data), .t_stb(t_stb), .t_done(t_done)
 );
@@ -197,6 +207,7 @@ mera400 #(.CLK_HZ(50_000_000)) mera400
 	.rotary(rotary), .rotary_trig(rotary_trig),
 	.leds(leds), .indicators(indicators), .rotary_pos(rotary_pos), .keys_pos(keys_pos), .stopped(stopped),
 	.mem_delay(status[5] ? 8'd105 : 8'd0), .term_dev(term_dev), .flop_dev(flop_dev),
+	.clock_en(~status[15] & cprom_ok), .rtc(rtc), .cprom_addr(cprom_addr), .cprom_din(cprom_din), .cprom_we(cprom_we),
 	.elwro_cnt(mx16 ? 3'd1 : 3'd2), .mega_en(mx16), .cpu_mod(mx16), .multix_en(mx16), .multix_fast(1'b0),
 	.prom_addr(prom_addr), .prom_din(prom_din), .prom_we(prom_we),
 	.hd_ready(hd_ready), .hd_line(5'd28), .hd_lba(hd_lba), .hd_rd(sd_rd[4]), .hd_wr(sd_wr[4]), .hd_ack(sd_ack[4]),

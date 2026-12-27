@@ -11,7 +11,7 @@ SIM = os.path.join(HERE, 'obj_cpu', 'test_cpu')
 MAX = os.environ.get('MAXCYCLES', '40000000')
 PROM = os.path.join(Z, 'boot.rom')
 MEGA = ['-mega', '-prom', PROM]
-CONFIGS = {'configs/minimal.ini': ['-elwro', '2'], 'configs/uzdat.ini': [], 'configs/flop8_empty.ini': ['-floppy', 'empty'],
+CONFIGS = {'configs/minimal.ini': ['-elwro', '2'], 'configs/meclo.ini': ['-termdev', '4', '-prom', PROM, '-rtc', '1227193700'], 'configs/uzdat.ini': [], 'configs/flop8_empty.ini': ['-floppy', 'empty'],
            'configs/flop8_prewrite.ini': ['-floppy', 'prewrite'], 'configs/flop8-no-floppy.ini': [],
            'configs/mega_max.ini': MEGA, 'configs/mod_mega_max.ini': MEGA + ['-mod'],
            'configs/mod-noclock.ini': ['-mod', '-elwro', '3'], 'configs/mod.ini': ['-mod', '-elwro', '3', '-multix'],

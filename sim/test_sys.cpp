@@ -169,11 +169,15 @@ int main(int argc, char **argv)
 		} else if (a == "-mx16") {    // -mx16 prom winchester: MX-16 with the MEGA PROM and a disk image, then reset
 			FILE *f = fopen(argv[++i], "rb"); if (!f) { perror(argv[i]); return 2; }
 			int hi, lo, ad = 0;
-			while ((hi = fgetc(f)) != EOF && (lo = fgetc(f)) != EOF) { top->prom_addr = ad++; top->prom_din = hi << 8 | lo; top->prom_we = 1; tick(); }
-			top->prom_we = 0; fclose(f);
+			while (ad < 4096 && (hi = fgetc(f)) != EOF && (lo = fgetc(f)) != EOF) { top->prom_addr = ad++; top->prom_din = hi << 8 | lo; top->prom_we = 1; tick(); }
+			top->prom_we = 0;
+			for (ad = 0; ad < 256 && (hi = fgetc(f)) != EOF; ad++) { top->cprom_addr = ad; top->cprom_din = hi; top->cprom_we = 1; tick(); }
+			top->cprom_we = 0; fclose(f);
 			f = fopen(argv[++i], "rb"); if (!f) { perror(argv[i]); return 2; }
 			hd.resize(615 * 4 * 16 * 512); fread(hd.data(), 1, hd.size(), f); fclose(f);
 			top->hd_ready = 1; top->mx16 = 1; top->reset = 1; run(100); top->reset = 0; run(20000);
+		} else if (a == "-rtc") {       // real-time clock present, set to MMDDhhmmss
+			top->rtc_time = strtoull(argv[++i], 0, 16); top->clock_en = 1; top->rtc_set = !top->rtc_set; tick();
 		} else if (a == "-dev") top->term_dev = atoi(argv[++i]);
 		else if (a == "-speed") top->speed = atoi(argv[++i]);
 		else if (a == "-colour") top->colour = atoi(argv[++i]);

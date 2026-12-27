@@ -10,6 +10,7 @@ module sim_top
 	input         local_echo,
 	input         mx16,           // MX-16: CPU changes, MEGA memory, MULTIX with the Winchester disk
 	input  [11:0] prom_addr, input [15:0] prom_din, input prom_we,
+	input         clock_en, input [39:0] rtc_time, input rtc_set, input [7:0] cprom_addr, cprom_din, input cprom_we,
 	input         hd_ready, output [31:0] hd_lba, output hd_rd, hd_wr, input hd_ack,
 	input   [8:0] hd_buff_addr, input [7:0] hd_buff_dout, output [7:0] hd_buff_din, input hd_buff_wr,
 	input   [1:0] speed, colour,
@@ -72,6 +73,7 @@ module sim_top
 		.keys(keys), .keys_trig(keys_trig), .rotary(rotary), .rotary_trig(rotary_trig),
 		.leds(leds), .indicators(indicators), .rotary_pos(rotary_pos), .keys_pos(keys_pos), .stopped(stopped),
 		.mem_delay(mem_delay), .term_dev(term_dev), .flop_dev(3'd2),
+		.clock_en(clock_en), .rtc({rtc_set, 24'd0, rtc_time}), .cprom_addr(cprom_addr), .cprom_din(cprom_din), .cprom_we(cprom_we),
 		.term_tx_data(tx_data), .term_tx_stb(tx_stb), .term_tx_done(tx_done),
 		.term_rx_data(kb_char), .term_rx_stb(kb_stb),
 		.s_rd(s_rd), .s_wr(s_wr), .s_prep(s_prep), .s_drive(s_drive), .s_lsn(s_lsn), .s_done(fsd_en ? q_done : s_done), .s_err(fsd_en ? q_err : s_err),

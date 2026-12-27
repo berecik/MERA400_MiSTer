@@ -19,7 +19,7 @@ peripheral processor with a Winchester disk, which is what the CROOK-5 operating
 
 | Part | State |
 |---|---|
-| CPU with floating-point unit (AWP) | 347 of the 352 em400 test programs that this machine can run pass in simulation, with the manufacturer's CPU tests TP, TPZ and T8K among them. 4 of the 5 that fail are rounding cases of floating-point add and subtract. 23 more need hardware that is not here ([details](docs/TESTS.md)). |
+| CPU with floating-point unit (AWP) | 353 of the 358 em400 test programs that this machine can run pass in simulation, with the manufacturer's CPU tests TP, TPZ and T8K among them. 4 of the 5 that fail are rounding cases of floating-point add and subtract. 17 more need hardware that is not here ([details](docs/TESTS.md)). |
 | Memory | MERA-400: 64k words (two Elwro modules of 32k). MX-16: 32k words of Elwro and 128k words of MEGA (two modules) with its boot PROM. Page map set by the program. |
 | MX-16 processor changes | 17-bit byte addressing, timer on interrupt 11, switched on by the CRON instruction; 9 of the 10 em400 tests pass, the tenth relies on an order of memory accesses that the gate-level CPU does not have ([details](docs/TESTS.md)) |
 | MULTIX with a Winchester disk | a small RISC-V processor (PicoRV32) runs a program that does what the MULTIX of em400 does; all 35 em400 tests pass |
@@ -79,30 +79,38 @@ Menu (F12):
   PROM, which loads the operating system from the Winchester disk.
 - **Winchester (MX-16)**: a raw disk image of 20 152 320 bytes (615 cylinders, 4 heads, 16 sectors of
   512 bytes), as em400 uses. Choosing an image restarts the MX-16.
-- **MEGA PROM (MX-16)**: loads another PROM file; `boot.rom` in `games/MERA400` is loaded at the start.
+- **MEGA PROM (MX-16)**: loads another PROM file; `boot.rom` in `games/MERA400` is loaded at the start. The
+  file holds the MEGA PROM and, after it, the PROM of the real-time clock.
 - **Floppy 0-3**: raw images of 8" floppies, 256 256 bytes (77 tracks of 26 sectors of 128 bytes).
 - **Boot from floppy 0**: does what the operator did: CLEAR, AR = 0, the READ command of the floppy into IC, BIN,
   then IC = 0 and START.
 - **Load program**: a `.bin` file goes to memory from address 0 (two bytes a word, the high byte first: the
   "raw" output of the emas assembler) and is started.
 - **Local echo**: shows what you type. CROOK-5 needs it (it does not send typed characters back); programs
-  that echo by themselves, like `hello.bin`, do not.
+  that echo by themselves, like `hello.bin`, do not. **Auto** switches it on in the MX-16 and off in the
+  MERA-400.
 - **Terminal device**: 15:4 (as CROOK-5 and em400 have it) or 15:0 (as some small programs have it).
 - **Speed**: Fastest (about 5 times the original) or Original (close to the real machine: about 2.6 µs for a simple instruction).
+- **Real-time clock**: the MECLO-400 clock as device 15:0. It takes the date and time of the MiSTer (its RTC
+  board, or the network) and CROOK-5 starts with them and does not ask. It is there only when `boot.rom` has the
+  clock PROM (CROOK-5 loads its clock driver from it) and the terminal is not device 15:0. The clock has no
+  year: CROOK-5 shows the year it has on its disk.
 - **Timer after reset**, **Terminal speed**, **Screen colour**.
 
 `software/hello.bin` is a first program to try: it greets and echoes what you type.
 
 ## CROOK-5
 
-1. Run `get_mera400_files.sh` on the MiSTer. It makes `boot.rom` (the MEGA PROM, taken from the em400
-   sources) and fetches `crook5-p8f-1.1.1.img` from [mera400.pl](https://mera400.pl). Neither file is in this
+1. Run `get_mera400_files.sh` on the MiSTer. It makes `boot.rom` (the MEGA PROM and the clock PROM, taken
+   from the em400 sources; a `boot.rom` made by this script before 2026-12-27 has no clock PROM and is replaced) and fetches `crook5-p8f-1.1.1.img` from [mera400.pl](https://mera400.pl). Neither file is in this
    repository. On a PC `tools/get_sources.sh` does the same into `zrodla/`.
 2. Both files must be in `games/MERA400` on the SD card (the script puts them there).
-3. In the menu set **Machine: MX-16** and **Local echo: On**, and choose the image under
-   **Winchester (MX-16)**.
-4. CROOK-5 asks `SET TIME ,PLEASE :`. Answer with hours and minutes separated by a space, for example `12 00`,
-   then answer the date question with Enter (or a date in the form shown).
+3. In the menu set **Machine: MX-16** and choose the image under **Winchester (MX-16)**. (Up to release
+   20261229 also set **Local echo: On**, or what you type is not shown.)
+4. With the real-time clock CROOK-5 takes the time from it. Without it (Real-time clock: Off, an older
+   `boot.rom` or a release before 20261230) CROOK-5 asks `SET TIME ,PLEASE :`. Answer with hours and minutes
+   separated by a space, for example `12 00`, then answer the date question with Enter (or a date in the form
+   shown).
 5. At `I'M CROOK-5 AND WHO ARE YOU ?` type `BOSS` (or `LIBRAR`); there is no password.
 
 Type slowly at the questions: the system takes a character only when it is waiting for one. Changes are
@@ -127,11 +135,12 @@ No MERA-400 software is in this repository, except the examples in `software/`.
 
 | File | What changed |
 |---|---|
+| `MERA400_20261230.rbf` | Real-time clock (MECLO-400) set from the MiSTer: CROOK-5 starts with the real date and time; it needs a new `boot.rom` (run `get_mera400_files.sh` again). Local echo has an Auto setting, the default: on in the MX-16, so text typed in CROOK-5 is shown without a visit to the menu. |
 | `MERA400_20261229.rbf` | Floating-point instructions in a row no longer hang the CPU (BASIC under CROOK-5 works). Alt+key works the panel, single data keys, the list of keys and the memory monitor on the panel, scrolling of the terminal text. |
 | `MERA400_20261228.rbf` | In the MX-16 the floppy controller is device 15:6, so CROOK-5 starts with a disk in a drive. |
 | `MERA400_20261227.rbf` | First release: MERA-400 and MX-16 with CROOK-5; booting a floppy after a program had run fixed. |
 
-The number is a release number in the form of a date; the three were built on 2026-12-27.
+The number is a release number in the form of a date; all were built on 2026-12-27.
 
 ## Folders
 

@@ -49,6 +49,11 @@ module mera400 #(
 	output        hd_busy,
 	input   [2:0] term_dev,    // device numbers in the character channel
 	input   [2:0] flop_dev,
+	input         clock_en,    // MECLO real-time clock present (device 0 of the character channel)
+	input  [64:0] rtc,         // the time of the MiSTer
+	input   [7:0] cprom_addr,  // clock PROM contents
+	input   [7:0] cprom_din,
+	input         cprom_we,
 
 	// operator terminal
 	output  [7:0] term_tx_data,
@@ -76,12 +81,12 @@ module mera400 #(
 	output [15:0] ext_dout
 );
 	// machine configuration, registered
-	reg       r_cpu_mod, r_mega_en, r_multix_en, r_multix_fast, r_hd_ready;
+	reg       r_cpu_mod, r_mega_en, r_multix_en, r_multix_fast, r_hd_ready, r_clock_en;
 	reg [2:0] r_elwro_cnt;
 	reg [4:0] r_hd_line;
 	always @(posedge clk) begin
 		r_cpu_mod <= cpu_mod; r_mega_en <= mega_en; r_multix_en <= multix_en; r_multix_fast <= multix_fast;
-		r_hd_ready <= hd_ready; r_elwro_cnt <= elwro_cnt; r_hd_line <= hd_line;
+		r_hd_ready <= hd_ready; r_clock_en <= clock_en; r_elwro_cnt <= elwro_cnt; r_hd_line <= hd_line;
 	end
 
 	// ---- interface (active high, wired OR of all drivers) ---------------------
@@ -231,15 +236,30 @@ module mera400 #(
 		.b_addr(b_addr), .b_we(b_we), .b_wdata(b_wdata), .b_rdata(b_rdata), .motor(motor)
 	);
 
+	// real-time clock: device 0, when the terminal or the floppies are not there
+	localparam [2:0] CLOCK_DEV = 3'd0;
+	wire        k_ok, k_en, k_irq;
+	wire [15:0] k_rdata;
+	wire  [7:0] k_spec;
+	wire        k_present = r_clock_en && term_dev != CLOCK_DEV && flop_dev != CLOCK_DEV;
+
+	meclo #(.CLK_HZ(CLK_HZ / 10 * TIMER_MS)) MECLO      // the tests shorten the second together with the timer
+	(
+		.clk(clk), .reset(b_cl), .present(k_present),
+		.stb(u_stb && u_num == CLOCK_DEV), .cin(u_in), .cmd(u_cmd),
+		.ok(k_ok), .en(k_en), .rdata(k_rdata), .irq(k_irq), .spec(k_spec), .ack(u_ack[CLOCK_DEV] & k_present),
+		.rtc(rtc), .prom_addr(cprom_addr), .prom_din(cprom_din), .prom_we(cprom_we)
+	);
+
 	genvar i;
 	generate
 		for (i = 0; i < 8; i = i + 1) begin : UNITS
-			wire t = term_dev == i, f = flop_dev == i && !t;
-			assign u_ok[i]    = t ? t_ok    : f ? f_ok    : 1'b0;
-			assign u_en[i]    = t ? t_en    : f ? f_en    : 1'b0;
-			assign u_irq[i]   = t ? t_irq   : f ? f_irq   : 1'b0;
-			assign u_rdata[i] = t ? t_rdata : f ? f_rdata : 16'd0;
-			assign u_spec[i]  = t ? t_spec  : f ? f_spec  : 8'd0;
+			wire t = term_dev == i, f = flop_dev == i && !t, k = CLOCK_DEV == i && k_present;
+			assign u_ok[i]    = t ? t_ok    : f ? f_ok    : k ? k_ok    : 1'b0;
+			assign u_en[i]    = t ? t_en    : f ? f_en    : k ? k_en    : 1'b0;
+			assign u_irq[i]   = t ? t_irq   : f ? f_irq   : k ? k_irq   : 1'b0;
+			assign u_rdata[i] = t ? t_rdata : f ? f_rdata : k ? k_rdata : 16'd0;
+			assign u_spec[i]  = t ? t_spec  : f ? f_spec  : k ? k_spec  : 8'd0;
 		end
 	endgenerate
 endmodule

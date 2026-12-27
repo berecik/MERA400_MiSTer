@@ -121,7 +121,7 @@ static const char *trace_after; static long trace_lines = 200000, trace_left; st
 int main(int argc, char **argv)
 {
 	if (argc < 2) return 2;
-	int delay = 0, elwro = 1; bool mega = false, mod = false, multix = false, mxslow = false; int hdline = 28, termdev = 0; const char *prom = 0; bool clock = false; long keys = -1, ic = -1; long long max = 400000000; const char *dump = 0; int resume = 0;
+	int delay = 0, elwro = 1; bool mega = false, mod = false, multix = false, mxslow = false; int hdline = 28, termdev = 0; const char *prom = 0, *rtc = 0; bool clock = false; long keys = -1, ic = -1; long long max = 400000000; const char *dump = 0; int resume = 0;
 	for (int i = 2; i < argc; i++) {
 		if (!strcmp(argv[i], "-clock")) clock = true;
 		else if (!strcmp(argv[i], "-max")) max = atoll(argv[++i]);
@@ -135,6 +135,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-mega")) mega = true;
 		else if (!strcmp(argv[i], "-mod")) mod = true;
 		else if (!strcmp(argv[i], "-prom")) prom = argv[++i];
+		else if (!strcmp(argv[i], "-rtc")) rtc = argv[++i];        // real-time clock present, set to MMDDhhmmss
 		else if (!strcmp(argv[i], "-multix")) multix = true;
 		else if (!strcmp(argv[i], "-mxslow")) mxslow = true;
 		else if (!strcmp(argv[i], "-termdev")) termdev = atoi(argv[++i]);
@@ -179,7 +180,15 @@ int main(int argc, char **argv)
 		while (pa < 4096 && (h = fgetc(pf)) != EOF && (l = fgetc(pf)) != EOF) {
 			top->prom_addr = pa++; top->prom_din = h << 8 | l; top->prom_we = 1; tick();
 		}
-		top->prom_we = 0; fclose(pf);
+		top->prom_we = 0;
+		for (pa = 0; pa < 256 && (h = fgetc(pf)) != EOF; pa++) {       // the PROM of the real-time clock follows
+			top->cprom_addr = pa; top->cprom_din = h; top->cprom_we = 1; tick();
+		}
+		top->cprom_we = 0; fclose(pf);
+	}
+	if (rtc) {
+		unsigned long long t = strtoull(rtc, 0, 16);
+		top->clock_en = 1; top->rtc[0] = t; top->rtc[1] = t >> 32; top->rtc[2] = 1; tick();
 	}
 	run(100);
 	fn(2, 0);            // CLOCK off

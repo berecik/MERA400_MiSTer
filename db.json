@@ -1,19 +1,19 @@
 {
  "v": 1,
  "db_id": "berecik/MERA400_MiSTer",
- "timestamp": 1798391059,
+ "timestamp": 1798398152,
  "files": {
-  "_Computer/MERA400_20261229.rbf": {
-   "hash": "016190d241bcc9c3e0fa0a5195126de3",
-   "size": 3683296,
-   "url": "https://raw.githubusercontent.com/berecik/MERA400_MiSTer/main/releases/MERA400_20261229.rbf",
+  "_Computer/MERA400_20261230.rbf": {
+   "hash": "70a89167c1699faca0c99384a8d35d9c",
+   "size": 3700600,
+   "url": "https://raw.githubusercontent.com/berecik/MERA400_MiSTer/main/releases/MERA400_20261230.rbf",
    "tangle": [
     "mera400_core"
    ]
   },
   "Scripts/get_mera400_files.sh": {
-   "hash": "17141523b6c799530a957beed3a0b3b9",
-   "size": 2561,
+   "hash": "47b86e8140f90cf80fe059d8d5c72e2b",
+   "size": 3454,
    "url": "https://raw.githubusercontent.com/berecik/MERA400_MiSTer/main/get_mera400_files.sh"
   }
  },

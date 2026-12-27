@@ -13,11 +13,11 @@ and memory must hold. `sim/run_tests.py` assembles each one with emas, runs it o
 (CPU, memory, character channel with a terminal and floppies) the way the em400 runner does (CLEAR, load at
 address 0, START), and checks the same conditions.
 
-Result on 2026-12-27: **347 passed, 5 failed, 23 not run.**
+Result on 2026-12-27: **353 passed, 5 failed, 17 not run.**
 
 Among those that pass are the manufacturer's own tests, disassembled by the em400 author: TP (processor), TPZ
 (processor with interrupts) and T8K (memory), the 4 tests of the UZ-DAT terminal controller, the 16 tests
-of the UZ-FX floppy controller, the 7 tests of MEGA memory that need no I/O tester, 9 of the 10 tests of the
+of the UZ-FX floppy controller, the 6 tests of the MECLO real-time clock, the 7 tests of MEGA memory that need no I/O tester, 9 of the 10 tests of the
 MX-16 processor changes and all 35 tests of MULTIX and the Winchester disk.
 
 The simulator is built with `--public-flat-rw`. Without it Verilator orders the feedback loops of the
@@ -39,12 +39,11 @@ four words of the saved state over the EXL vector at 0x60. em400 reads the vecto
 the gate-level CPU reads it after, takes the overwritten vector and never reaches the end. The thing the test
 is about (17-bit byte addresses in user mode only with BS = 0) gives the expected values in both passes.
 
-### The 23 that were not run
+### The 17 that were not run
 
 | Tests | Why |
 |---|---|
 | 10 | need the I/O tester device of em400 (one of them with MEGA memory) |
-| 6 | need the real-time clock of the character channel |
 | 2 | are for a machine without the floating-point unit |
 | 2 | need other CPU options (IN/OU illegal for users; no stop on missing memory) |
 | 2 | need another memory layout (one system page; no user memory) |
@@ -110,8 +109,8 @@ Winchester disk outside the em400 tests; sound.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. Newest build: 11,721 ALMs (28 %), 3,923,739 block memory bits (69 %),
-timing met (worst setup slack +0.37 ns, hold +0.25 ns). A build with 3 MEGA modules did not fit: a 16-bit word
+Quartus 17.0.2, DE10-Nano. Newest build: 11,888 ALMs (28 %), 3,925,787 block memory bits (69 %),
+timing met (worst setup slack +0.40 ns, hold +0.25 ns). A build with 3 MEGA modules did not fit: a 16-bit word
 uses only 8 of the 10 kbit of a memory block.
 
 ## On a real MiSTer
@@ -188,5 +187,35 @@ them down; Page Up, Page Down and the mouse wheel (turned by a script) moved the
 
 ![The panel with its keys and the memory monitor on a real MiSTer](img/panel-monitor-mister.png)
 
-Not checked on the MiSTer: the CROOK-5 programs EDIT and FORMA and the FORTRAN compiler, a real PS/2 or USB
-keyboard and mouse, the analogue video output.
+EDIT, FORMA and FORTRAN, with `MERA400_20261229.rbf`, each compared with em400 typing the same:
+
+- `FORCOM` alone answered `THE NAME OF SOURCE FILE IS MISSING`; `FORCOM COPL.MAC,XB` (a file that is not
+  FORTRAN) printed `#COMPILATION BY XFOR-VF37/A`, `THERE WERE ERRORS IN YOUR FORTRAN PROGRAM`,
+  `VAL=0734   WHE=-1   CON=LA` and `UNKNOWN FILE 0007703`.
+- `EDIT,COPL.MAC,XX` answered `EDIT   DELETED 0000475`; `EDIT` printed `EDIT 30G` and its `:` prompt, and
+  `A` there gave `ERROR COMMAND    1:A`.
+- `FORMA` asked for the disk area and the first and last address; with three empty answers it printed
+  `Sprawdzenie czytelnosci dysku.`, read the disk up to `0023120` and returned to the prompt. Formatting
+  itself was not tried.
+- A FORTRAN source of five lines was typed into the editor (`EXM,FT`, the text ended with Ctrl+T, `W`, `Q`):
+  `LIST,FT` showed it, `LIF,FT` showed the new file `FT.CHR` of 1 sector, and `FORCOM FT,FB,FL` gave the
+  compiler's error report with `VAL=04`.
+
+The compiler rejects every source in em400 as well, even `STOP` and `END` alone, and writes no listing, so
+no FORTRAN program was compiled and run on either machine.
+
+![FORCOM and EDIT on a real MiSTer](img/crook5-fortran-edit-mister.png)
+![A source typed in EXM, saved and compiled on a real MiSTer](img/crook5-exm-fortran-mister.png)
+
+Local echo and the real-time clock, with `MERA400_20261230.rbf`: with nothing changed in the menu but the
+machine and the disk image, the text typed in CROOK-5 was on the screen. `get_mera400_files.sh` replaced the
+`boot.rom` of 8192 bytes with the one of 8448 bytes; CROOK-5 then started without its questions about the
+time and `TM` showed the date and time of the MiSTer (`1992 DEC 27   19:59:16` at 19:59, the clock has no
+year); 110 seconds later `TM` showed `20:1:5` while the MiSTer had 20:01:08, the difference being the time
+the script took to type. With Real-time clock: Off and a restart CROOK-5 asked `SET TIME ,PLEASE :` again.
+
+![CROOK-5 with the date and time of the MiSTer](img/crook5-clock-mister.png)
+
+Not checked on the MiSTer: formatting a disk with FORMA, a compiled FORTRAN program, a real PS/2 or USB
+keyboard and mouse, the analogue video output, the clock on a MiSTer without an RTC board and without a
+network.

@@ -15,6 +15,7 @@
 | Dysk Winchester, linia 28 MULTIX-a | 615 x 4 x 16 sektorów po 512 bajtów w pliku obrazu | `rtl/multix.sv` |
 | Kanał znakowy, numer 15 | rozkazy kanału, przerwania po jednym | `rtl/cchar.sv` |
 | UZ-DAT z terminalem, urządzenie 4 (albo 0) | linia półdupleksowa, 2 ms na zmianę kierunku | `rtl/uzdat.sv` |
+| Zegar czasu rzeczywistego MECLO-400, urządzenie 0 | miesiąc, dzień, godzina, minuta, sekunda, ustawiane z MiSTera; przerwanie 2 Hz; 256-bajtowy PROM pochodzi z `boot.rom` | `rtl/meclo.sv` |
 | UZ-FX z SP45DE, urządzenie 2 (w MX-16 urządzenie 6) | 4 stacje dyskietek 8" | `rtl/uzfx.sv`, `rtl/floppy_sd.sv` |
 | Terminal | 80x24 z 200 wierszami pamiętanymi do przewijania, obraz pulpitu i monitor pamięci, 640x480 przy 60 Hz | `rtl/terminal.sv` |
 | Klawiatura | klawiatura PC na znaki i klucze pulpitu (F1 albo Alt), przewijanie klawiszami Page Up, Page Down i kółkiem myszy | `rtl/keyboard.sv` |
@@ -82,7 +83,6 @@ z danymi w młodszych 4, 6 i 6 bitach; bit 6 oznacza bajt, który się liczy, a 
 
 - Urządzeń na pozostałych liniach MULTIX-a (terminali, dyskietek, drukarek), procesora peryferyjnego PLIX,
   dysków MERA 9425, taśmy.
-- Zegara czasu rzeczywistego kanału znakowego: CROOK-5 przy każdym starcie pyta o godzinę.
 - Więcej niż 2 modułów MEGA (z nimi blokowa pamięć FPGA jest pełna).
 - Drugiego procesora.
 - Przerwania od błędu parzystości pamięci i zaniku zasilania nigdy nie występują.

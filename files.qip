@@ -60,6 +60,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/mem.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/cchar.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/uzdat.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/uzfx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/meclo.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/floppy_sd.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/panel_seq.sv
 set_global_assignment -name VERILOG_FILE rtl/picorv32/picorv32.v

@@ -1,4 +1,4 @@
-RTL = $(filter-out ../rtl/mera400f/isk.v, $(wildcard ../rtl/mera400f/*.v)) ../rtl/dpram.sv ../rtl/mem.sv ../rtl/cchar.sv ../rtl/uzdat.sv ../rtl/uzfx.sv ../rtl/picorv32/picorv32.v ../rtl/multix.sv ../rtl/mera400.sv
+RTL = $(filter-out ../rtl/mera400f/isk.v, $(wildcard ../rtl/mera400f/*.v)) ../rtl/dpram.sv ../rtl/mem.sv ../rtl/cchar.sv ../rtl/uzdat.sv ../rtl/uzfx.sv ../rtl/meclo.sv ../rtl/picorv32/picorv32.v ../rtl/multix.sv ../rtl/mera400.sv
 VFLAGS = --cc --exe --build -j 8 -O3 --x-assign 0 --x-initial 0 -Wno-fatal -Wno-lint -Wno-style -CFLAGS "-O2 -std=c++20"
 # CPU and device tests: a short "second" (CLK_HZ) makes the 2 ms timer and line delays quick to simulate
 obj_cpu/test_cpu: $(RTL) test_cpu.cpp Makefile

@@ -13,11 +13,11 @@ co mają zawierać rejestry i pamięć. `sim/run_tests.py` asembluje każdy z ni
 rdzeniu (procesor, pamięć, kanał znakowy z terminalem i dyskietkami) tak, jak robi to program testujący em400
 (CLEAR, załadowanie od adresu 0, START), i sprawdza te same warunki.
 
-Wynik z 2026-12-27: **347 przeszło, 5 nie przeszło, 23 nie uruchomiono.**
+Wynik z 2026-12-27: **353 przeszło, 5 nie przeszło, 17 nie uruchomiono.**
 
 Wśród tych, które przechodzą, są testy fabryczne, zdeasemblowane przez autora em400: TP (procesor), TPZ
 (procesor z przerwaniami) i T8K (pamięć), 4 testy sterownika terminala UZ-DAT, 16 testów sterownika dyskietek
-UZ-FX, 7 testów pamięci MEGA, które nie wymagają testera wejścia-wyjścia, 9 z 10 testów zmian procesora MX-16
+UZ-FX, 6 testów zegara czasu rzeczywistego MECLO, 7 testów pamięci MEGA, które nie wymagają testera wejścia-wyjścia, 9 z 10 testów zmian procesora MX-16
 oraz wszystkie 35 testów MULTIX-a i dysku Winchester.
 
 Symulator jest budowany z opcją `--public-flat-rw`. Bez niej Verilator inaczej porządkuje pętle sprzężeń
@@ -39,12 +39,11 @@ zachowanego stanu na wektorze EXL pod adresem 0x60. em400 czyta wektor przed zap
 odtworzony z bramek po zapisie, bierze nadpisany wektor i nigdy nie dochodzi do końca. To, czego test dotyczy
 (17-bitowe adresy bajtów w trybie użytkownika tylko przy BS = 0), daje w obu przebiegach oczekiwane wartości.
 
-### 23, których nie uruchomiono
+### 17, których nie uruchomiono
 
 | Testy | Dlaczego |
 |---|---|
 | 10 | wymaga testera wejścia-wyjścia z em400 (jeden z nich także pamięci MEGA) |
-| 6 | wymaga zegara czasu rzeczywistego w kanale znakowym |
 | 2 | są dla maszyny bez arytmometru zmiennoprzecinkowego |
 | 2 | wymagają innych opcji procesora (IN/OU niedozwolone dla użytkownika; bez zatrzymania przy braku pamięci) |
 | 2 | wymagają innego układu pamięci (jedna strona systemowa; bez pamięci użytkowej) |
@@ -108,8 +107,8 @@ dysk Winchester poza testami em400; dźwięku.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. Najnowsza kompilacja: 11 721 ALM (28 %), 3 923 739 bitów pamięci blokowej
-(69 %), wymagania czasowe spełnione (najgorszy zapas setup +0,37 ns, hold +0,25 ns). Wersja z 3 modułami MEGA nie
+Quartus 17.0.2, DE10-Nano. Najnowsza kompilacja: 11 888 ALM (28 %), 3 925 787 bitów pamięci blokowej
+(69 %), wymagania czasowe spełnione (najgorszy zapas setup +0,40 ns, hold +0,25 ns). Wersja z 3 modułami MEGA nie
 zmieściła się: 16-bitowe słowo zajmuje tylko 8 z 10 kbit bloku pamięci.
 
 ## Na prawdziwym MiSTerze
@@ -187,5 +186,35 @@ Page Down i kółko myszy (obracane skryptem) przewijały tekst wstecz i w przó
 
 ![Pulpit z klawiszami i monitorem pamięci na prawdziwym MiSTerze](img/panel-monitor-mister.png)
 
-Nie sprawdzono na MiSTerze: programów CROOK-5 EDIT i FORMA ani kompilatora FORTRAN, prawdziwej klawiatury
-i myszy PS/2 lub USB, analogowego wyjścia obrazu.
+EDIT, FORMA i FORTRAN, z `MERA400_20261229.rbf`, każdy porównany z em400, w którym wpisano to samo:
+
+- samo `FORCOM` odpowiedziało `THE NAME OF SOURCE FILE IS MISSING`; `FORCOM COPL.MAC,XB` (plik, który nie
+  jest FORTRAN-em) wypisało `#COMPILATION BY XFOR-VF37/A`, `THERE WERE ERRORS IN YOUR FORTRAN PROGRAM`,
+  `VAL=0734   WHE=-1   CON=LA` i `UNKNOWN FILE 0007703`.
+- `EDIT,COPL.MAC,XX` odpowiedziało `EDIT   DELETED 0000475`; `EDIT` wypisało `EDIT 30G` i znak zachęty `:`,
+  a `A` dało tam `ERROR COMMAND    1:A`.
+- `FORMA` zapytała o obszar dysku oraz adres początku i końca; po trzech pustych odpowiedziach wypisała
+  `Sprawdzenie czytelnosci dysku.`, przeczytała dysk do `0023120` i wróciła do znaku zachęty. Samego
+  formatowania nie próbowano.
+- Pięciowierszowy program w FORTRAN-ie wpisano w edytorze (`EXM,FT`, tekst zakończony Ctrl+T, `W`, `Q`):
+  `LIST,FT` go pokazało, `LIF,FT` pokazało nowy plik `FT.CHR` o długości 1 sektora, a `FORCOM FT,FB,FL` dało
+  raport o błędach kompilatora z `VAL=04`.
+
+Kompilator odrzuca każdy program także w em400, nawet samo `STOP` i `END`, i nie zapisuje listingu, więc na
+żadnej z maszyn nie skompilowano i nie uruchomiono programu w FORTRAN-ie.
+
+![FORCOM i EDIT na prawdziwym MiSTerze](img/crook5-fortran-edit-mister.png)
+![Program wpisany w EXM, zapisany i skompilowany na prawdziwym MiSTerze](img/crook5-exm-fortran-mister.png)
+
+Echo lokalne i zegar czasu rzeczywistego, z `MERA400_20261230.rbf`: po zmianie w menu tylko maszyny i obrazu
+dysku tekst wpisywany w CROOK-5 był na ekranie. `get_mera400_files.sh` zastąpił `boot.rom` o długości
+8192 bajtów plikiem o długości 8448 bajtów; CROOK-5 wystartował wtedy bez pytań o czas, a `TM` pokazało datę
+i godzinę MiSTera (`1992 DEC 27   19:59:16` o 19:59, zegar nie ma roku); 110 sekund później `TM` pokazało
+`20:1:5`, gdy MiSTer miał 20:01:08, a różnica to czas wpisywania przez skrypt. Z Real-time clock: Off i po
+restarcie CROOK-5 znów zapytał `SET TIME ,PLEASE :`.
+
+![CROOK-5 z datą i godziną MiSTera](img/crook5-clock-mister.png)
+
+Nie sprawdzono na MiSTerze: formatowania dysku programem FORMA, skompilowanego programu w FORTRAN-ie,
+prawdziwej klawiatury i myszy PS/2 lub USB, analogowego wyjścia obrazu, zegara na MiSTerze bez płytki RTC
+i bez sieci.

@@ -15,6 +15,7 @@
 | Winchester disk, MULTIX line 28 | 615 x 4 x 16 sectors of 512 bytes in an image file | `rtl/multix.sv` |
 | Character channel, number 15 | channel commands, interrupts one at a time | `rtl/cchar.sv` |
 | UZ-DAT with a terminal, device 4 (or 0) | half-duplex line, 2 ms to turn around | `rtl/uzdat.sv` |
+| MECLO-400 real-time clock, device 0 | month, day, hour, minute, second, set from the MiSTer; 2 Hz interrupt; its 256-byte PROM comes from `boot.rom` | `rtl/meclo.sv` |
 | UZ-FX with SP45DE, device 2 (device 6 in the MX-16) | 4 drives of 8" floppies | `rtl/uzfx.sv`, `rtl/floppy_sd.sv` |
 | Terminal | 80x24 with 200 lines kept for scrolling back, the panel picture and the memory monitor, 640x480 at 60 Hz | `rtl/terminal.sv` |
 | Keyboard | PC keyboard to characters and panel keys (F1 or Alt), scrolling with Page Up, Page Down and the mouse wheel | `rtl/keyboard.sv` |
@@ -81,7 +82,6 @@ the low 4, 6 and 6 bits, bit 6 marking a byte that counts, and bits 6 and 4 toge
 
 - Devices on the other MULTIX lines (terminals, floppies, printers), the PLIX peripheral processor,
   MERA 9425 disks, tape.
-- The real-time clock of the character channel: CROOK-5 asks for the time at every start.
 - More than 2 MEGA modules (the block RAM of the FPGA is full with them).
 - The second CPU.
 - Memory parity errors and power failure interrupts never happen.
