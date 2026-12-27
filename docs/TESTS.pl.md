@@ -83,7 +83,9 @@ zegara, podaje jej kody klawiszy PS/2 i zapisuje obraz. Sprawdzono w ten sposób
 - program echo ze zbioru mera400-asm na urządzeniu 15:0;
 - klucze pulpitu z klawiatury: cyfry szesnastkowe na klucze danych, przełącznik rejestrów, F1;
 - "Boot from floppy 0" z fabryczną dyskietką testową `tp-t8k.img`: 189 sektorów trafia do pamięci przez BIN,
-  program startuje i wykonuje swoją pętlę testów.
+  program jest w pamięci od adresu 0 i działa. Tak samo po tym, jak działał `hello.bin`, i z obrazem
+  czytanym przez stronę karty SD (`rtl/floppy_sd.sv`, opcja `-sdfloppy`) przy 0,04 ms i 10 ms na blok;
+- `hello.bin` załadowany drugi raz, gdy już działa, startuje od nowa.
 
 Jako MX-16 (`-mx16 boot.rom obraz`), z czasem rozruchu MULTIX-a takim jak w FPGA: sekwencja pulpitu wpisuje
 adres PROM-u do IC, włącza zegar i startuje; CROOK-5 ładuje się z obrazu dysku Winchester; `12 00`, Enter
@@ -95,27 +97,45 @@ wpisany tekst jest na ekranie:
 W pierwszej próbie klawisze były wpisane 1,5 s po starcie, zanim pojawiło się pierwsze pytanie, i ta odpowiedź
 zginęła.
 
-Nie sprawdzono w symulacji: strony karty SD w obsłudze dyskietek (`rtl/floppy_sd.sv`) i dysku Winchester, ładowania
-`boot.rom` i ramy MiSTera, które działają tylko na prawdziwym sprzęcie; zapisu na dyskietki i na dysk
-Winchester poza testami em400; dźwięku.
+Nie sprawdzono w symulacji: zapisu na dyskietki przez stronę karty SD, strony karty SD dysku Winchester,
+ładowania `boot.rom` i ramy MiSTera, które działają tylko na prawdziwym sprzęcie; zapisu na dyskietki i na
+dysk Winchester poza testami em400; dźwięku.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. Kompilacja z 2026-12-27: 11 390 ALM (27 %), 3 800 859 bitów pamięci blokowej
-(67 %), wymagania czasowe spełnione (najgorszy zapas setup +0,33 ns, hold +0,25 ns). Wersja z 3 modułami MEGA nie
+Quartus 17.0.2, DE10-Nano. Kompilacja z 2026-12-27: 11 378 ALM (27 %), 3 800 859 bitów pamięci blokowej
+(67 %), wymagania czasowe spełnione (najgorszy zapas setup +0,44 ns, hold +0,24 ns). Wersja z 3 modułami MEGA nie
 zmieściła się: 16-bitowe słowo zajmuje tylko 8 z 10 kbit bloku pamięci.
 
 ## Na prawdziwym MiSTerze
 
-Zrobione raz, 2026-12-27, na DE10-Nano z plikiem `MERA400_20261227.rbf`. `boot.rom` i obraz CROOK-5 były
+Zrobione 2026-12-27 na DE10-Nano. `boot.rom`, obraz CROOK-5, `hello.bin` i `tp-t8k.img` były
 w `games/MERA400`; klawisze wpisywał skrypt przez wirtualną klawiaturę na MiSTerze.
+
+Wszystko z wydaną kompilacją `MERA400_20261227.rbf`.
+
+MX-16:
 
 - Po ustawieniu Machine na MX-16 i podłączeniu obrazu jako Winchester maszyna wystartowała z PROM-u,
   a CROOK-5 zapytał o czas.
-- `12 00`, Enter, `BOSS` i `DIR` dały ten sam ekran co w symulacji.
-- Z włączonym Local echo wpisane polecenie było widoczne.
+- Z włączonym Local echo `12 00`, Enter, `BOSS` i `DIR` dały ten sam ekran co w symulacji.
 
 ![CROOK-5 na prawdziwym MiSTerze](img/crook5-mister.png)
 
-Nie sprawdzono na MiSTerze: zwykłej maszyny MERA-400, dyskietek, ładowania programów z menu, zapisu na dysk
-Winchester, żadnego programu CROOK-5, prawdziwej klawiatury PS/2 lub USB, analogowego wyjścia obrazu.
+MERA-400:
+
+- `hello.bin` załadowany z menu przywitał się i powtarzał wpisany tekst.
+- Z `tp-t8k.img` jako Floppy 0 polecenie "Boot from floppy 0" załadowało fabryczny program testowy, gdy
+  działał `hello.bin`: program działa (lampka RUN świeci, lampki IC się zmieniają), a `hello.bin` nie
+  wystartował ponownie. Nie sprawdzano, co zgłasza sam program testowy.
+- `get_mera400_files.sh` utworzył `boot.rom` i pobrał obraz CROOK-5 na MiSTerze; `boot.rom` był tym samym
+  plikiem co utworzony na PC.
+
+![Dyskietka testowa na prawdziwym MiSTerze](img/floppy-mister.png)
+
+Ten test znalazł błąd: wcześniejsza kompilacja z tego samego dnia ładowała dyskietkę pod zły adres, gdy wcześniej działał jakiś
+program, bo sekwencja startu liczyła na to, że CLEAR zeruje rejestr AR. Sekwencja sama ustawia teraz AR,
+a symulacja robi ten sam test.
+
+Nie sprawdzono na MiSTerze: zapisu na dyskietki i na dysk Winchester, żadnego
+programu CROOK-5, prawdziwej klawiatury PS/2 lub USB, analogowego wyjścia obrazu.

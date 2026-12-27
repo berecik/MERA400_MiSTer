@@ -21,6 +21,11 @@ module sim_top
 	output        s_rd, s_wr, s_prep, output [1:0] s_drive, output [10:0] s_lsn,
 	input         s_done, input [1:0] s_err,
 	output  [6:0] b_addr, output b_we, output [7:0] b_wdata, input [7:0] b_rdata,
+	// with fsd_en the floppies go through rtl/floppy_sd.sv (the SD card side) and not through the ports above
+	input         fsd_en,
+	input   [3:0] fsd_mounted, input [63:0] fsd_size,
+	output [31:0] fsd_lba, output [3:0] fsd_rd, fsd_wr, input [3:0] fsd_ack,
+	input   [8:0] fsd_buff_addr, input [7:0] fsd_buff_dout, output [7:0] fsd_buff_din, input fsd_buff_wr,
 	output  [7:0] tx_data, output tx_stb
 );
 	wire  [3:0] kb_fn, kb_rotary;
@@ -63,8 +68,8 @@ module sim_top
 		.mem_delay(mem_delay), .term_dev(term_dev), .flop_dev(3'd2),
 		.term_tx_data(tx_data), .term_tx_stb(tx_stb), .term_tx_done(tx_done),
 		.term_rx_data(kb_char), .term_rx_stb(kb_stb),
-		.s_rd(s_rd), .s_wr(s_wr), .s_prep(s_prep), .s_drive(s_drive), .s_lsn(s_lsn), .s_done(s_done), .s_err(s_err),
-		.b_addr(b_addr), .b_we(b_we), .b_wdata(b_wdata), .b_rdata(b_rdata), .motor(),
+		.s_rd(s_rd), .s_wr(s_wr), .s_prep(s_prep), .s_drive(s_drive), .s_lsn(s_lsn), .s_done(fsd_en ? q_done : s_done), .s_err(fsd_en ? q_err : s_err),
+		.b_addr(b_addr), .b_we(b_we), .b_wdata(b_wdata), .b_rdata(fsd_en ? q_rdata : b_rdata), .motor(),
 		.ext_addr({4'd0, ext_addr}), .ext_din(ext_din), .ext_we(ext_we), .ext_dout(),
 		.elwro_cnt(mx16 ? 3'd1 : 3'd2), .mega_en(mx16), .cpu_mod(mx16), .multix_en(mx16), .multix_fast(1'b0),
 		.prom_addr(prom_addr), .prom_din(prom_din), .prom_we(prom_we),
@@ -76,5 +81,19 @@ module sim_top
 		.clk(clk), .reset(reset), .tx_data(t_data), .tx_stb(t_stb), .tx_done(t_done), .speed(speed), .bell(bell),
 		.leds(leds), .keys(keys_pos), .indicators(indicators), .rotary(rotary_pos), .focus(focus),
 		.colour(colour), .ce_pix(ce_pix), .r(r), .g(g), .b(b), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank)
+	);
+
+	wire       q_done;
+	wire [1:0] q_err;
+	wire [7:0] q_rdata;
+	floppy_sd floppy_sd
+	(
+		.clk(clk),
+		.s_rd(s_rd & fsd_en), .s_wr(s_wr & fsd_en), .s_prep(s_prep & fsd_en), .s_drive(s_drive), .s_lsn(s_lsn), .s_done(q_done), .s_err(q_err),
+		.b_addr(b_addr), .b_we(b_we), .b_wdata(b_wdata), .b_rdata(q_rdata),
+		.img_mounted(fsd_mounted), .img_readonly(1'b0), .img_size(fsd_size),
+		.sd_lba(fsd_lba), .sd_rd(fsd_rd), .sd_wr(fsd_wr), .sd_ack(fsd_ack),
+		.sd_buff_addr(fsd_buff_addr), .sd_buff_dout(fsd_buff_dout), .sd_buff_din(fsd_buff_din), .sd_buff_wr(fsd_buff_wr),
+		.busy()
 	);
 endmodule

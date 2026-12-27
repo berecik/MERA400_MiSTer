@@ -1,0 +1,26 @@
+{
+ "v": 1,
+ "db_id": "berecik/MERA400_MiSTer",
+ "timestamp": 1798355717,
+ "files": {
+  "_Computer/MERA400_20261227.rbf": {
+   "hash": "f45c693fadfeee6fca5d8191a0a089fa",
+   "size": 3660384,
+   "url": "https://raw.githubusercontent.com/berecik/MERA400_MiSTer/main/releases/MERA400_20261227.rbf",
+   "tangle": [
+    "mera400_core"
+   ]
+  },
+  "Scripts/get_mera400_files.sh": {
+   "hash": "17141523b6c799530a957beed3a0b3b9",
+   "size": 2561,
+   "url": "https://raw.githubusercontent.com/berecik/MERA400_MiSTer/main/get_mera400_files.sh"
+  }
+ },
+ "folders": {
+  "_Computer": {},
+  "Scripts": {},
+  "games": {},
+  "games/MERA400": {}
+ }
+}

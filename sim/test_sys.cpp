@@ -1,7 +1,8 @@
 // Whole machine with terminal and keyboard. Loads a program (or boots a floppy), types text,
 // saves the screen as PPM files.
-// usage: test_sys [-bin program.bin] [-floppy image] [-boot] [-dev N] [-ms N] [-type "text"] [-keys "F2 ..."] [-shot file.ppm] [-clock]
+// usage: test_sys [-bin program.bin] [-floppy image [-sdfloppy N]] [-boot] [-dev N] [-ms N] [-type "text"] [-keys "F2 ..."] [-shot file.ppm] [-clock]
 #include "Vsim_top.h"
+#include "Vsim_top___024root.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,6 +22,39 @@ static std::string out_text;
 // Winchester image, served like MiSTer serves a mounted file
 static std::vector<unsigned char> hd;
 static int hd_state, hd_pos, hd_wait; static unsigned hd_lba; static bool hd_write;
+// MiSTer side of the floppy images (rtl/floppy_sd.sv), used with -sdfloppy: blocks of 512 bytes
+static int fs_state, fs_wait, fs_pos, fs_drv, fs_write; static unsigned fs_lba; static int fs_delay = 20;
+static void fsd_tick()
+{
+	top->fsd_buff_wr = 0;
+	switch (fs_state) {
+	case 0:
+		if (top->fsd_rd || top->fsd_wr) {
+			int m = top->fsd_rd | top->fsd_wr; fs_drv = m & 1 ? 0 : m & 2 ? 1 : m & 4 ? 2 : 3;
+			fs_write = top->fsd_wr != 0; fs_lba = top->fsd_lba; fs_state = 1; fs_wait = fs_delay;
+			if (getenv("TRACE")) fprintf(stderr, "sd %s drive %d block %u\n", fs_write ? "write" : "read", fs_drv, fs_lba);
+		}
+		break;
+	case 1:
+		if (!--fs_wait) { top->fsd_ack = 1 << fs_drv; fs_pos = 0; fs_state = 2; fs_wait = 2; }
+		break;
+	case 2: {
+		if (--fs_wait) break;
+		fs_wait = 2;
+		size_t o = (size_t)fs_lba * 512 + fs_pos;
+		if (fs_pos < 512) {
+			top->fsd_buff_addr = fs_pos;
+			if (!fs_write) { top->fsd_buff_dout = o < disk[fs_drv].size() ? disk[fs_drv][o] : 0; top->fsd_buff_wr = 1; fs_pos++; }
+			else fs_state = 3;
+		} else { top->fsd_ack = 0; fs_state = 0; }
+		break; }
+	case 3: {
+		size_t o = (size_t)fs_lba * 512 + fs_pos;
+		if (o < disk[fs_drv].size()) disk[fs_drv][o] = top->fsd_buff_din;
+		fs_pos++; fs_state = 2;
+		break; }
+	}
+}
 static void hd_tick()
 {
 	top->hd_buff_wr = 0;
@@ -52,6 +86,7 @@ static void hd_tick()
 static void tick()
 {
 	hd_tick();
+	if (top->fsd_en) fsd_tick();
 	top->s_done = 0;
 	if (f_wait && !--f_wait) {
 		top->s_done = 1; top->s_err = 0;
@@ -62,7 +97,7 @@ static void tick()
 	top->clk = 1; top->eval();
 	if (top->b_we) fbuf[top->b_addr] = top->b_wdata;
 	top->b_rdata = fbuf[top->b_addr];
-	if (top->s_rd | top->s_wr | top->s_prep) { f_op = top->s_rd ? 1 : top->s_wr ? 2 : 3; f_drive = top->s_drive; f_lsn = top->s_lsn; f_wait = 5000; if (getenv("TRACE")) fprintf(stderr, "%llu floppy op %d drive %d sector %d\n", cycles, f_op, f_drive, f_lsn); }
+	if (top->s_rd | top->s_wr | top->s_prep) { f_op = top->s_rd ? 1 : top->s_wr ? 2 : 3; f_drive = top->s_drive; f_lsn = top->s_lsn; { static int fw = getenv("FWAIT") ? atoi(getenv("FWAIT")) : 5000; f_wait = fw; } if (getenv("TRACE")) fprintf(stderr, "%llu floppy op %d drive %d sector %d\n", cycles, f_op, f_drive, f_lsn); }
 	if (top->tx_stb) out_text += (char)(top->tx_data & 127);
 	if (top->ce_pix) {       // the outputs changed on this clock edge: one pixel
 		static bool old_vs, old_hb;
@@ -73,6 +108,7 @@ static void tick()
 		old_vs = top->vsync; old_hb = top->hblank;
 	}
 	if (getenv("TRACE")) { static int old = -1; int v = top->indicators; if (v != old) { static int n; if (n++ < 400) fprintf(stderr, "%llu ind %03x leds %04x\n", cycles, top->indicators, top->leds); old = v; } }
+	if (getenv("TRACEW")) { static int old, n; int w = top->rootp->sim_top__DOT__mera400__DOT__c_dw; if (w && !old && n++ < 60) fprintf(stderr, "%llu write %04x := %04x\n", cycles, top->rootp->sim_top__DOT__mera400__DOT__c_dad, top->rootp->sim_top__DOT__mera400__DOT__c_ddt); old = w; }
 	top->clk = 0; top->eval();
 	cycles++;
 }
@@ -124,6 +160,9 @@ int main(int argc, char **argv)
 			disk[0].assign(77 * 26 * 128, 0);
 			FILE *f = fopen(argv[++i], "rb"); if (!f) { perror(argv[i]); return 2; }
 			fread(disk[0].data(), 1, disk[0].size(), f); fclose(f);
+		} else if (a == "-sdfloppy") {  // after -floppy: the image goes through rtl/floppy_sd.sv; N clocks before a block comes
+			fs_delay = atoi(argv[++i]); top->fsd_en = 1;
+			top->fsd_size = 256256; top->fsd_mounted = 1; run(3); top->fsd_mounted = 0; run(3);
 		} else if (a == "-mx16") {    // -mx16 prom winchester: MX-16 with the MEGA PROM and a disk image, then reset
 			FILE *f = fopen(argv[++i], "rb"); if (!f) { perror(argv[i]); return 2; }
 			int hi, lo, ad = 0;
@@ -155,6 +194,14 @@ int main(int argc, char **argv)
 				ms(1);
 			}
 		} else if (a == "-shot") shot(argv[++i]);
+		else if (a == "-dump") {    // -dump N: the first N words of memory, to stderr
+			int n = atoi(argv[++i]);
+			if (!n) { auto &r = top->rootp->sim_top__DOT__mera400__DOT__MEM__DOT__RAM__DOT__ram; int nz = 0, first = -1, last = -1;
+				for (int k = 0; k < 196608; k++) { if (r[k]) { nz++; if (first < 0) first = k; last = k; } if (k < 196607 && r[k] == 0xf000 && r[k + 1] == 0x0100) fprintf(stderr, "f000 0100 at %05x\n", k); }
+				fprintf(stderr, "nonzero words %d, first %05x, last %05x\n", nz, first, last); }
+			for (int k = 0; k < n; k++) fprintf(stderr, "%04x%c", top->rootp->sim_top__DOT__mera400__DOT__MEM__DOT__RAM__DOT__ram[k], k % 16 == 15 ? '\n' : ' ');
+			fprintf(stderr, "\n");
+		}
 		else if (a == "-text") { fwrite(out_text.data(), 1, out_text.size(), stdout); fflush(stdout); }
 	}
 	fprintf(stderr, "cycles %llu, indicators %03x, leds %04x\n", cycles, top->indicators, top->leds);

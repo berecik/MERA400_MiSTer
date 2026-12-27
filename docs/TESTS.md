@@ -84,7 +84,10 @@ feeds it PS/2 key codes and saves the picture. Checked this way:
 - the echo program from the mera400-asm collection on device 15:0;
 - panel keys from the keyboard: hex digits into the data keys, the register selector, F1;
 - "Boot from floppy 0" with the manufacturer's test floppy `tp-t8k.img`: 189 sectors go to memory through
-  BIN, the program starts and runs its test loop.
+  BIN, the program is in memory from address 0 and runs. The same after `hello.bin` has been running, and
+  with the image going through the SD card side (`rtl/floppy_sd.sv`, option `-sdfloppy`) with 0.04 ms and
+  10 ms for a block;
+- `hello.bin` loaded a second time while it runs starts again.
 
 As an MX-16 (`-mx16 boot.rom image`), with the MULTIX start-up delay as in the FPGA: the panel sequence
 loads the PROM address into IC, switches the timer on and starts; CROOK-5 boots from the Winchester image;
@@ -96,27 +99,45 @@ the typed text is on the screen:
 In a first try the keys were typed 1.5 s after the start, before the first question was out, and that answer
 was lost.
 
-Not checked in simulation: the SD card side of the floppies (`rtl/floppy_sd.sv`) and of the Winchester disk,
-loading `boot.rom` and the MiSTer frame, which only run on the real hardware; writing to floppies and to the
+Not checked in simulation: writing to floppies through the SD card side, the SD card side of the Winchester
+disk, loading `boot.rom` and the MiSTer frame, which only run on the real hardware; writing to floppies and to the
 Winchester disk outside the em400 tests; sound.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. Build of 2026-12-27: 11,390 ALMs (27 %), 3,800,859 block memory bits (67 %),
-timing met (worst setup slack +0.33 ns, hold +0.25 ns). A build with 3 MEGA modules did not fit: a 16-bit word
+Quartus 17.0.2, DE10-Nano. Build of 2026-12-27: 11,378 ALMs (27 %), 3,800,859 block memory bits (67 %),
+timing met (worst setup slack +0.44 ns, hold +0.24 ns). A build with 3 MEGA modules did not fit: a 16-bit word
 uses only 8 of the 10 kbit of a memory block.
 
 ## On a real MiSTer
 
-Done once, on 2026-12-27, on a DE10-Nano with the build `MERA400_20261227.rbf`. `boot.rom` and the CROOK-5
-image were in `games/MERA400`; the keys were typed by a script through a virtual keyboard on the MiSTer.
+Done on 2026-12-27 on a DE10-Nano. `boot.rom`, the CROOK-5 image, `hello.bin` and `tp-t8k.img` were in
+`games/MERA400`; the keys were typed by a script through a virtual keyboard on the MiSTer.
+
+All of it with the released build `MERA400_20261227.rbf`.
+
+MX-16:
 
 - With Machine set to MX-16 and the image mounted as Winchester, the machine started from the PROM and
   CROOK-5 asked for the time.
-- `12 00`, Enter, `BOSS` and `DIR` gave the same screen as in simulation.
-- With Local echo on, the typed command was shown.
+- With Local echo on, `12 00`, Enter, `BOSS` and `DIR` gave the same screen as in simulation.
 
 ![CROOK-5 on a real MiSTer](img/crook5-mister.png)
 
-Not checked on the MiSTer: the plain MERA-400 machine, floppies, loading programs from the menu, writing to
-the Winchester disk, any CROOK-5 program, a real PS/2 or USB keyboard, the analogue video output.
+MERA-400:
+
+- `hello.bin` loaded from the menu greeted and echoed the typed text.
+- With `tp-t8k.img` as Floppy 0, "Boot from floppy 0" loaded the manufacturer's test program while
+  `hello.bin` was running: the program runs (RUN lamp on, the IC lamps change) and `hello.bin` did not start
+  again. What the test program itself reports was not looked at.
+- `get_mera400_files.sh` made `boot.rom` and fetched the CROOK-5 image on the MiSTer; `boot.rom` was the same
+  file as the one made on the PC.
+
+![The test floppy running on a real MiSTer](img/floppy-mister.png)
+
+This test found a mistake: an earlier build of the same day loaded the floppy to a wrong address when a program had run
+before, because the boot sequence relied on CLEAR setting the AR register to 0. The sequence now sets AR
+itself, and the simulation now does the same test.
+
+Not checked on the MiSTer: writing to floppies and to the Winchester disk,
+any CROOK-5 program, a real PS/2 or USB keyboard, the analogue video output.

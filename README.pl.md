@@ -13,7 +13,7 @@ z dyskiem Winchester, czyli to, czego potrzebuje system operacyjny CROOK-5.
 
 ## Stan
 
-**Sprawdzone głównie w symulacji.** Na prawdziwym MiSTerze (DE10-Nano) sprawdzono tylko jedno: maszyna MX-16 uruchamia CROOK-5 z obrazu dysku Winchester i przyjmuje polecenia (zobacz [docs/TESTS.pl.md](docs/TESTS.pl.md)).
+**Sprawdzone głównie w symulacji.** Na prawdziwym MiSTerze (DE10-Nano) sprawdzono: ładowanie programów i terminal, start z dyskietki testowej oraz start CROOK-5 z obrazu dysku Winchester na maszynie MX-16 (zobacz [docs/TESTS.pl.md](docs/TESTS.pl.md)).
 
 | Część | Stan |
 |---|---|
@@ -24,14 +24,16 @@ z dyskiem Winchester, czyli to, czego potrzebuje system operacyjny CROOK-5.
 | Kanał znakowy 15 | sterownik terminala UZ-DAT (urządzenie 4 albo 0), sterownik UZ-FX z czterema stacjami dyskietek 8" SP45DE (urządzenie 2); przechodzi wszystkie 20 testów em400 dla nich |
 | Terminal | 80x25 znaków na HDMI/VGA, klawiatura PC |
 | Pulpit techniczny | lampki i klucze na ekranie, obsługa z klawiatury |
-| Start z dyskietki | fabryczna dyskietka testowa (TP/T8K) startuje w symulacji |
+| Start z dyskietki | fabryczna dyskietka testowa (TP/T8K) startuje w symulacji i na prawdziwym MiSTerze |
 | Kompilacja Quartusem | kompiluje się dla DE10-Nano, wymagania czasowe spełnione |
 | System operacyjny CROOK-5 | startuje w symulacji z obrazu dysku z mera400.pl: pytania o godzinę i datę, logowanie jako BOSS, znak zachęty. Wypisuje to samo co w em400. |
 
 ## Instalacja
 
-Skopiuj `MERA400_RRRRMMDD.rbf` (z [Releases](../../releases) albo własnej kompilacji) do folderu `_Computer`
-na karcie SD MiSTera. Programy i obrazy dyskietek włóż do `games/MERA400`.
+Skopiuj najnowszy `releases/MERA400_RRRRMMDD.rbf` do folderu `_Computer` na karcie SD MiSTera. Programy
+i obrazy dyskietek włóż do `games/MERA400`. Z plikiem `downloader_MERA400_MiSTer.ini` obok `downloader.ini`
+MiSTer Downloader sam aktualizuje rdzeń. Skrypt `get_mera400_files.sh` (włóż go do `Scripts`) pobiera
+i sprawdza PROM pamięci MEGA i obraz dysku z CROOK-5 dla maszyny MX-16.
 
 ## Obsługa
 
@@ -66,7 +68,7 @@ Menu (F12):
   512 bajtów), taki jak w em400. Wybranie obrazu uruchamia MX-16 od nowa.
 - **MEGA PROM (MX-16)**: ładuje inny plik PROM-u; `boot.rom` z `games/MERA400` ładuje się przy starcie.
 - **Floppy 0-3**: surowe obrazy dyskietek 8", 256 256 bajtów (77 ścieżek po 26 sektorów po 128 bajtów).
-- **Boot from floppy 0**: robi to, co robił operator: CLEAR, rozkaz czytania dyskietki do IC, BIN, potem
+- **Boot from floppy 0**: robi to, co robił operator: CLEAR, AR = 0, rozkaz czytania dyskietki do IC, BIN, potem
   IC = 0 i START.
 - **Load program**: plik `.bin` trafia do pamięci od adresu 0 (dwa bajty na słowo, starszy pierwszy: wyjście
   "raw" asemblera emas) i jest uruchamiany.
@@ -82,9 +84,10 @@ Menu (F12):
 
 ## CROOK-5
 
-1. `tools/get_sources.sh` tworzy `zrodla/boot.rom` (PROM pamięci MEGA, wzięty ze źródeł em400) i pobiera
-   `crook5-p8f-1.1.1.img` z [mera400.pl](https://mera400.pl). Żadnego z tych plików nie ma w repozytorium.
-2. Skopiuj oba do `games/MERA400` na karcie SD.
+1. Uruchom `get_mera400_files.sh` na MiSTerze. Tworzy `boot.rom` (PROM pamięci MEGA, wzięty ze źródeł em400)
+   i pobiera `crook5-p8f-1.1.1.img` z [mera400.pl](https://mera400.pl). Żadnego z tych plików nie ma
+   w repozytorium. Na PC to samo robi `tools/get_sources.sh`, do folderu `zrodla/`.
+2. Oba pliki muszą być w `games/MERA400` na karcie SD (skrypt je tam wkłada).
 3. W menu ustaw **Machine: MX-16** i **Local echo: On** oraz wybierz obraz w **Winchester (MX-16)**.
 4. CROOK-5 pyta `SET TIME ,PLEASE :`. Podaj godzinę i minuty rozdzielone spacją, na przykład `12 00`,
    a na pytanie o datę odpowiedz Enterem (albo datą w pokazanej postaci).
@@ -113,7 +116,8 @@ W tym repozytorium nie ma oprogramowania MERY-400, poza przykładem w `software/
 | `sys/` | rama MiSTera |
 | `sim/` | symulacja w C++ (Verilator) i program uruchamiający testy |
 | `software/` | przykładowy program |
-| `tools/` | skrypt kompilacji, generatory czcionki i obrazu pulpitu |
+| `releases/` | skompilowany rdzeń |
+| `tools/` | skrypt kompilacji, generatory czcionki i obrazu pulpitu, `make_db.py` dla bazy Downloadera |
 | `docs/` | [testy](docs/TESTS.pl.md), [sprzęt](docs/HARDWARE.pl.md) |
 | `zrodla/` | cudze źródła, pobierane przez `tools/get_sources.sh`, poza repozytorium |
 

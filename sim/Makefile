@@ -9,6 +9,6 @@ obj_mx/test_cpu: $(RTL) test_cpu.cpp Makefile
 clean:
 	rm -rf obj_*
 # the whole machine with terminal and keyboard, at the real clock rate
-SYS = $(filter-out ../rtl/mera400.sv, $(RTL)) ../rtl/mera400.sv ../rtl/terminal.sv ../rtl/keyboard.sv ../rtl/panel_seq.sv ../rtl/echo.sv sim_top.sv
+SYS = $(filter-out ../rtl/mera400.sv, $(RTL)) ../rtl/mera400.sv ../rtl/terminal.sv ../rtl/keyboard.sv ../rtl/panel_seq.sv ../rtl/echo.sv ../rtl/floppy_sd.sv sim_top.sv
 obj_sys/test_sys: $(SYS) test_sys.cpp ../rtl/font.hex ../rtl/panel.hex
 	verilator $(VFLAGS) --public-flat-rw --top-module sim_top -Mdir obj_sys -o test_sys $(SYS) test_sys.cpp

@@ -1,3 +1,38 @@
+greybox_tmp
+simulation
+hc_output
+scaler
+hps_isw_handoff
+vip
+*_sim
+.qsys_edit
+PLLJ_PLLSPE_INFO.txt
+*.orig
+*.rej
+*.qdf
+*.rpt
+*.smsg
+*.summary
+*.done
+*.jdi
+*.pin
+*.sof
+*.qws
+*.ppf
+*.ddb
+c5_pin_model_dump.txt
+*.sopcinfo
+*.csv
+*.f
+*.cmp
+*.sip
+*.spd
+*.bsf
+*~
+*.xml
+*_netlist
+*.cdf
+**/.DS_Store
 # third-party repositories and source material stay outside the repository
 /zrodla/
 /build/
@@ -12,3 +47,6 @@ __pycache__/
 firmware/*.o
 firmware/*.elf
 firmware/*.bin
+# ROMs and disk images are never stored here
+*.rom
+*.img

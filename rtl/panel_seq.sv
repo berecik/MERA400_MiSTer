@@ -25,7 +25,7 @@ module panel_seq
 	output reg  [3:0] rotary, output reg rotary_trig,
 	output reg        work            // position of the START key
 );
-	localparam P_IDLE = 5'd0, P_RESET = 5'd1, P_LOAD = 5'd5, P_START = 5'd8, P_BOOT = 5'd10, P_MX16 = 5'd22;
+	localparam P_IDLE = 5'd0, P_RESET = 5'd1, P_LOAD = 5'd5, P_START = 5'd8, P_BOOT = 5'd12, P_MX16 = 5'd25;
 	reg  [4:0] pc = P_RESET;
 	reg [11:0] gap;
 	reg [26:0] timeout;
@@ -66,26 +66,31 @@ module panel_seq
 			5'd5: press(4'd0, 1'b0);
 			5'd6: press(4'd11, 1'b1);
 			5'd7: pc <= P_IDLE;
-			// after loading
-			5'd8: press(4'd0, 1'b1);      // START
-			5'd9: pc <= P_IDLE;
-			// boot: IC := READ command of the device, BIN, wait for the loader to finish, CLEAR, IC := 0, START
-			5'd10: press(4'd0, 1'b0);
-			5'd11: press(4'd11, 1'b1);
-			5'd12: begin rotary <= 4'd8; rotary_trig <= 1; keys <= boot_ic; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
-			5'd13: press(4'd8, 1'b1);     // LOAD
-			5'd14: begin press(4'd9, 1'b1); timeout <= 27'd100_000_000; end   // BIN
-			5'd15: if (!stopped || timeout == 0) begin pc <= pc + 1'd1; timeout <= ~27'd0; end
-			5'd16: if (stopped) pc <= pc + 1'd1; else if (timeout == 0) pc <= P_IDLE;
-			5'd17: press(4'd11, 1'b1);    // CLEAR
-			5'd18: begin keys <= 16'd0; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
-			5'd19: press(4'd8, 1'b1);     // LOAD: IC = 0, where the loaded program starts
-			5'd20: press(4'd0, 1'b1);     // START
+			// after loading: IC := 0 (CLEAR leaves IC as it was), START
+			5'd8: begin rotary <= 4'd8; rotary_trig <= 1; keys <= 16'd0; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
+			5'd9: press(4'd8, 1'b1);      // LOAD
+			5'd10: press(4'd0, 1'b1);     // START
+			5'd11: pc <= P_IDLE;
+			// boot: AR := 0 (CLEAR leaves AR as it was, and the loader writes from AR), IC := READ command of
+			// the device, BIN, wait for the loader to finish, CLEAR, IC := 0, START
+			5'd12: press(4'd0, 1'b0);
+			5'd13: press(4'd11, 1'b1);
+			5'd14: begin rotary <= 4'd10; rotary_trig <= 1; keys <= 16'd0; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
+			5'd15: press(4'd8, 1'b1);     // LOAD: AR = 0
+			5'd16: begin rotary <= 4'd8; rotary_trig <= 1; keys <= boot_ic; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
+			5'd17: press(4'd8, 1'b1);     // LOAD: IC = READ command
+			5'd18: begin press(4'd9, 1'b1); timeout <= 27'd100_000_000; end   // BIN
+			5'd19: if (!stopped || timeout == 0) begin pc <= pc + 1'd1; timeout <= ~27'd0; end
+			5'd20: if (stopped) pc <= pc + 1'd1; else if (timeout == 0) pc <= P_IDLE;
+			5'd21: press(4'd11, 1'b1);    // CLEAR
+			5'd22: begin keys <= 16'd0; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
+			5'd23: press(4'd8, 1'b1);     // LOAD: IC = 0, where the loaded program starts
+			5'd24: begin press(4'd0, 1'b1); pc <= P_IDLE; end   // START
 			// MX-16 power-on: IC := F000 (MEGA PROM), START
-			5'd22: begin rotary <= 4'd8; rotary_trig <= 1; keys <= 16'hf000; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
-			5'd23: press(4'd8, 1'b1);     // LOAD
-			5'd24: begin keys <= 16'd0; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
-			5'd25: press(4'd0, 1'b1);     // START
+			5'd25: begin rotary <= 4'd8; rotary_trig <= 1; keys <= 16'hf000; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
+			5'd26: press(4'd8, 1'b1);     // LOAD
+			5'd27: begin keys <= 16'd0; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
+			5'd28: begin press(4'd0, 1'b1); pc <= P_IDLE; end   // START
 			default: pc <= P_IDLE;
 		endcase
 

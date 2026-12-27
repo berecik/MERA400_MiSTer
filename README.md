@@ -13,7 +13,7 @@ peripheral processor with a Winchester disk, which is what the CROOK-5 operating
 
 ## State
 
-**Tested mostly in simulation.** On a real MiSTer (DE10-Nano) only one thing was checked: the MX-16 machine boots CROOK-5 from the Winchester image and takes commands (see [docs/TESTS.md](docs/TESTS.md)).
+**Tested mostly in simulation.** On a real MiSTer (DE10-Nano) these were checked: program loading and the terminal, booting the test floppy, and the MX-16 machine booting CROOK-5 from the Winchester image (see [docs/TESTS.md](docs/TESTS.md)).
 
 | Part | State |
 |---|---|
@@ -24,14 +24,16 @@ peripheral processor with a Winchester disk, which is what the CROOK-5 operating
 | Character channel 15 | UZ-DAT terminal controller (device 4 or 0), UZ-FX controller with four SP45DE 8" floppy drives (device 2); all 20 em400 tests of them pass |
 | Terminal | 80x25 characters on HDMI/VGA, PC keyboard |
 | Control panel | lamps and keys on the screen, worked from the keyboard |
-| Booting | the manufacturer's test floppy (TP/T8K) boots in simulation |
+| Booting | the manufacturer's test floppy (TP/T8K) boots in simulation and on a real MiSTer |
 | Quartus build | compiles for the DE10-Nano, timing met |
 | CROOK-5 operating system | boots in simulation from the disk image of mera400.pl: time and date questions, login as BOSS, the command prompt. What it prints is the same as in em400. |
 
 ## Installation
 
-Copy `MERA400_YYYYMMDD.rbf` (from [Releases](../../releases), or build it) to the `_Computer` folder of the
-MiSTer SD card. Put programs and floppy images in `games/MERA400`.
+Copy the newest `releases/MERA400_YYYYMMDD.rbf` to the `_Computer` folder of the MiSTer SD card. Put programs
+and floppy images in `games/MERA400`. With `downloader_MERA400_MiSTer.ini` next to `downloader.ini` the MiSTer
+Downloader keeps the core up to date. The script `get_mera400_files.sh` (put it in `Scripts`) downloads the
+MEGA PROM and the CROOK-5 disk image for the MX-16 machine and checks them.
 
 ## Use
 
@@ -66,7 +68,7 @@ Menu (F12):
   512 bytes), as em400 uses. Choosing an image restarts the MX-16.
 - **MEGA PROM (MX-16)**: loads another PROM file; `boot.rom` in `games/MERA400` is loaded at the start.
 - **Floppy 0-3**: raw images of 8" floppies, 256 256 bytes (77 tracks of 26 sectors of 128 bytes).
-- **Boot from floppy 0**: does what the operator did: CLEAR, the READ command of the floppy into IC, BIN,
+- **Boot from floppy 0**: does what the operator did: CLEAR, AR = 0, the READ command of the floppy into IC, BIN,
   then IC = 0 and START.
 - **Load program**: a `.bin` file goes to memory from address 0 (two bytes a word, the high byte first: the
   "raw" output of the emas assembler) and is started.
@@ -80,9 +82,10 @@ Menu (F12):
 
 ## CROOK-5
 
-1. `tools/get_sources.sh` makes `zrodla/boot.rom` (the MEGA PROM, taken from the em400 sources) and fetches
-   `crook5-p8f-1.1.1.img` from [mera400.pl](https://mera400.pl). Neither file is in this repository.
-2. Copy both to `games/MERA400` on the SD card.
+1. Run `get_mera400_files.sh` on the MiSTer. It makes `boot.rom` (the MEGA PROM, taken from the em400
+   sources) and fetches `crook5-p8f-1.1.1.img` from [mera400.pl](https://mera400.pl). Neither file is in this
+   repository. On a PC `tools/get_sources.sh` does the same into `zrodla/`.
+2. Both files must be in `games/MERA400` on the SD card (the script puts them there).
 3. In the menu set **Machine: MX-16** and **Local echo: On**, and choose the image under
    **Winchester (MX-16)**.
 4. CROOK-5 asks `SET TIME ,PLEASE :`. Answer with hours and minutes separated by a space, for example `12 00`,
@@ -112,7 +115,8 @@ No MERA-400 software is in this repository, except the example in `software/`.
 | `sys/` | the MiSTer frame |
 | `sim/` | simulation in C++ (Verilator) and the test runner |
 | `software/` | example program |
-| `tools/` | build script, font and panel picture generators |
+| `releases/` | compiled core |
+| `tools/` | build script, font and panel picture generators, `make_db.py` for the Downloader database |
 | `docs/` | [tests](docs/TESTS.md), [hardware](docs/HARDWARE.md) |
 | `zrodla/` | other people's sources, fetched by `tools/get_sources.sh`, not in the repository |
 
