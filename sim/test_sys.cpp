@@ -18,8 +18,40 @@ static unsigned char frame[480][640][3];
 static int px, py; static bool frame_done;
 static std::string out_text;
 
+// Winchester image, served like MiSTer serves a mounted file
+static std::vector<unsigned char> hd;
+static int hd_state, hd_pos, hd_wait; static unsigned hd_lba; static bool hd_write;
+static void hd_tick()
+{
+	top->hd_buff_wr = 0;
+	switch (hd_state) {
+	case 0:
+		if (top->hd_rd || top->hd_wr) { hd_write = top->hd_wr; hd_lba = top->hd_lba; hd_state = 1; hd_wait = 20; }
+		break;
+	case 1:
+		if (!--hd_wait) { top->hd_ack = 1; hd_pos = 0; hd_state = 2; hd_wait = 2; }
+		break;
+	case 2: {
+		if (--hd_wait) break;
+		hd_wait = 2;
+		size_t o = (size_t)hd_lba * 512 + hd_pos;
+		if (hd_pos < 512) {
+			top->hd_buff_addr = hd_pos;
+			if (!hd_write) { top->hd_buff_dout = o < hd.size() ? hd[o] : 0; top->hd_buff_wr = 1; hd_pos++; }
+			else hd_state = 3;
+		} else { top->hd_ack = 0; hd_state = 0; }
+		break; }
+	case 3: {   // the byte at hd_buff_addr is on hd_buff_din now
+		size_t o = (size_t)hd_lba * 512 + hd_pos;
+		if (o < hd.size()) hd[o] = top->hd_buff_din;
+		hd_pos++; hd_state = 2; hd_wait = 1;
+		break; }
+	}
+}
+
 static void tick()
 {
+	hd_tick();
 	top->s_done = 0;
 	if (f_wait && !--f_wait) {
 		top->s_done = 1; top->s_err = 0;
@@ -56,6 +88,7 @@ static void shot(const char *name)
 	frame_done = false; while (!frame_done) tick(); frame_done = false; while (!frame_done) tick();
 	FILE *f = fopen(name, "wb"); fprintf(f, "P6 640 480 255\n"); fwrite(frame, 1, sizeof frame, f); fclose(f);
 }
+static int type_gap;      // -gap N: milliseconds between typed keys
 static void type(const char *s)
 {
 	static const char *plain = "abcdefghijklmnopqrstuvwxyz0123456789 \r-=[];',./\b\x7f";
@@ -69,6 +102,7 @@ static void type(const char *s)
 		const char *p = strchr(plain, c); if (!p) continue;
 		if (sh) { top->ps2_key = (top->ps2_key ^ 0x400) & 0x400 | 0x200 | 0x12; ms(1); }
 		key(codes[p - plain]);
+		if (type_gap) ms(type_gap);
 		if (sh) { top->ps2_key = (top->ps2_key ^ 0x400) & 0x400 | 0x12; ms(1); }
 	}
 }
@@ -90,11 +124,27 @@ int main(int argc, char **argv)
 			disk[0].assign(77 * 26 * 128, 0);
 			FILE *f = fopen(argv[++i], "rb"); if (!f) { perror(argv[i]); return 2; }
 			fread(disk[0].data(), 1, disk[0].size(), f); fclose(f);
+		} else if (a == "-mx16") {    // -mx16 prom winchester: MX-16 with the MEGA PROM and a disk image, then reset
+			FILE *f = fopen(argv[++i], "rb"); if (!f) { perror(argv[i]); return 2; }
+			int hi, lo, ad = 0;
+			while ((hi = fgetc(f)) != EOF && (lo = fgetc(f)) != EOF) { top->prom_addr = ad++; top->prom_din = hi << 8 | lo; top->prom_we = 1; tick(); }
+			top->prom_we = 0; fclose(f);
+			f = fopen(argv[++i], "rb"); if (!f) { perror(argv[i]); return 2; }
+			hd.resize(615 * 4 * 16 * 512); fread(hd.data(), 1, hd.size(), f); fclose(f);
+			top->hd_ready = 1; top->mx16 = 1; top->reset = 1; run(100); top->reset = 0; run(20000);
 		} else if (a == "-dev") top->term_dev = atoi(argv[++i]);
 		else if (a == "-speed") top->speed = atoi(argv[++i]);
 		else if (a == "-colour") top->colour = atoi(argv[++i]);
 		else if (a == "-boot") { top->boot = 1; tick(); top->boot = 0; }
 		else if (a == "-ms") ms(atoi(argv[++i]));
+		else if (a == "-gap") type_gap = atoi(argv[++i]);
+		else if (a == "-echo") top->local_echo = 1;
+		else if (a == "-wait") {      // -wait text: run until the terminal has printed the text (10 s at most), then 0.3 s more
+			static size_t from; std::string t = argv[++i]; int n = 0;
+			while (out_text.find(t, from) == std::string::npos && n++ < 10000) ms(1);
+			if (n >= 10000) fprintf(stderr, "-wait %s: not printed\n", t.c_str());
+			from = out_text.size(); ms(300);
+		}
 		else if (a == "-type") type(argv[++i]);
 		else if (a == "-keys") {      // F-keys, hex digits and < > for the panel
 			char *t = strtok(argv[++i], " ");

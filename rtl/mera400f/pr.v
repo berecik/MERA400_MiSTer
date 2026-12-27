@@ -39,6 +39,7 @@ module pr(
 	output dpn,			// B87 - PN system bus driver
 	output dqb,			// B89 - Q system bus driver
 	output q,					// A53 - Q: system flag
+	output sr_bs,			// (MiSTer core) BS bit of SR, for the MX-16 changes
 	output zer,			// A52
 	input ust_z,			// B53
 	input ust_mc,			// B55
@@ -112,6 +113,7 @@ module pr(
 
 	wire [0:3] nb;
 	wire bs;
+	assign sr_bs = bs;
 	bar REG_BAR(
 		.clk_sys(clk_sys),
 		.w(w[10:15]),

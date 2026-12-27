@@ -9,20 +9,26 @@ EMAS = os.path.join(Z, 'prefix', 'bin', 'emas')
 ENV = dict(os.environ, LD_LIBRARY_PATH=os.path.join(Z, 'prefix', 'lib'))
 SIM = os.path.join(HERE, 'obj_cpu', 'test_cpu')
 MAX = os.environ.get('MAXCYCLES', '40000000')
-CONFIGS = {'configs/minimal.ini': [], 'configs/uzdat.ini': [], 'configs/flop8_empty.ini': ['-floppy', 'empty'],
-           'configs/flop8_prewrite.ini': ['-floppy', 'prewrite'], 'configs/flop8-no-floppy.ini': []}
+PROM = os.path.join(Z, 'boot.rom')
+MEGA = ['-mega', '-prom', PROM]
+CONFIGS = {'configs/minimal.ini': ['-elwro', '2'], 'configs/uzdat.ini': [], 'configs/flop8_empty.ini': ['-floppy', 'empty'],
+           'configs/flop8_prewrite.ini': ['-floppy', 'prewrite'], 'configs/flop8-no-floppy.ini': [],
+           'configs/mega_max.ini': MEGA, 'configs/mod_mega_max.ini': MEGA + ['-mod'],
+           'configs/mod-noclock.ini': ['-mod', '-elwro', '3'], 'configs/mod.ini': ['-mod', '-elwro', '3', '-multix'],
+           'configs/multix.ini': ['-mod', '-multix'], 'configs/multix-timing-all.ini': ['-mod', '-multix', '-mxslow'],
+           'configs/winchester0.ini': ['-mod', '-multix', '-hdline', '0', '-winch', 'fill'],
+           'configs/winchester1.ini': ['-mod', '-multix', '-hdline', '0', '-winch', 'new']}
 
 def num(t):
     t = t.group(0)
     return str(int(t, 8)) if re.fullmatch(r'0[0-7]+', t) else t
 
-def evaluate(expr, st, mem):
+def evaluate(expr, st, mem, raw):
     def m(seg, a):
         page = (seg << 4 | a >> 12) & 255
-        frames = [f for f in range(16) if mem[f] == page]
-        if not frames: raise ValueError('no memory')
-        phys = frames[0] << 12 | (a & 0xfff)
-        return mem[16 + 2*phys] << 8 | mem[17 + 2*phys]
+        if page not in mem: raise ValueError('no memory')
+        o = mem[page] + 2 * (a & 0xfff)
+        return raw[o] << 8 | raw[o + 1]
     e = re.sub(r'\b0[xX][0-9a-fA-F]+\b|\b0[bB][01]+\b|\b\d+\b', num, expr.strip())
     e = re.sub(r'\brz\s*\[\s*(\d+)\s*\]', lambda g: '((rz32 >> (31-%s)) & 1)' % g.group(1), e, flags=re.I)
     e = re.sub(r'\[\s*([^\]:]+):([^\]]+)\]', r'M(\1,\2)', e)
@@ -55,16 +61,23 @@ def run(path, verbose):
             else: return 'SKIP', 'needs ' + v
         elif k == 'RESUME': args += ['-resume', v]
         elif k in ('XPCT_ERR', 'XPCT_CMD'): return 'SKIP', 'needs ' + k
+    if not any(k == 'CONFIG' for k, _ in d): args += CONFIGS['configs/minimal.ini']
     with tempfile.TemporaryDirectory() as t:
         b, dump = os.path.join(t, 'a.bin'), os.path.join(t, 'dump')
         p = subprocess.run([EMAS, '-D', 'EM400', '-I', os.path.join(TESTS, 'include'), '-O', 'raw', '-o', b, path],
                            capture_output=True, text=True, env=ENV, cwd=TESTS)
         if p.returncode: return 'ERROR', 'emas: ' + (p.stdout + p.stderr).strip()[:200]
-        out = subprocess.run([SIM, b, '-dump', dump, '-max', MAX] + args, capture_output=True, text=True).stdout
+        p = subprocess.run([SIM, b, '-dump', dump, '-max', MAX] + args, capture_output=True, text=True, cwd=os.path.join(HERE, '..'))
+        out = p.stdout
+        if not os.path.exists(dump): return 'ERROR', 'simulator: exit code %d %s' % (p.returncode, p.stderr.strip()[-200:])
         st = {}
         for l in out.splitlines():
             k, _, v = l.partition(' '); st[k] = v
-        mem = open(dump, 'rb').read()
+        raw = open(dump, 'rb').read()
+    mem, o = {}, 0
+    for pg in range(256):
+        o += 1
+        if raw[o - 1]: mem[pg] = o; o += 8192
     if verbose: print(out)
     finish = st.pop('finish', '?')
     st = {k: int(v) for k, v in st.items()}
@@ -74,7 +87,7 @@ def run(path, verbose):
     if 'alarm' not in names: xpct.append(('alarm', 0))
     if not names & {'rz', 'rz[6]'}: xpct.append(('rz[6]', 0))
     for e, want in xpct:
-        try: got = evaluate(e, st, mem)
+        try: got = evaluate(e, st, mem, raw)
         except Exception as x: got = 'ERR(%s)' % x
         if got != want: bad.append('%s=%s!=%s' % (e, got, want))
     return ('FAIL', ' '.join(bad)) if bad else ('PASS', '')

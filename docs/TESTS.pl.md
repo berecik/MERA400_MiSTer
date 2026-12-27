@@ -13,13 +13,18 @@ co mają zawierać rejestry i pamięć. `sim/run_tests.py` asembluje każdy z ni
 rdzeniu (procesor, pamięć, kanał znakowy z terminalem i dyskietkami) tak, jak robi to program testujący em400
 (CLEAR, załadowanie od adresu 0, START), i sprawdza te same warunki.
 
-Wynik z 2026-12-26: **292 przeszły, 4 nie przeszły, 79 nie uruchomiono.**
+Wynik z 2026-12-27: **347 przeszło, 5 nie przeszło, 23 nie uruchomiono.**
 
 Wśród tych, które przechodzą, są testy fabryczne, zdeasemblowane przez autora em400: TP (procesor), TPZ
-(procesor z przerwaniami) i T8K (pamięć), 4 testy sterownika terminala UZ-DAT i 16 testów sterownika dyskietek
-UZ-FX.
+(procesor z przerwaniami) i T8K (pamięć), 4 testy sterownika terminala UZ-DAT, 16 testów sterownika dyskietek
+UZ-FX, 7 testów pamięci MEGA, które nie wymagają testera wejścia-wyjścia, 9 z 10 testów zmian procesora MX-16
+oraz wszystkie 35 testów MULTIX-a i dysku Winchester.
 
-### Cztery, które nie przechodzą
+Symulator jest budowany z opcją `--public-flat-rw`. Bez niej Verilator inaczej porządkuje pętle sprzężeń
+procesora odtworzonego z bramek, działa cztery razy szybciej, a część testów zmiennoprzecinkowych wtedy nie
+przechodzi albo się nie ustala, więc taka wersja nie jest używana.
+
+### Pięć, które nie przechodzi
 
 `awp/af-align-round`, `awp/sf-align-round`, `awp/sf-borrow`, `awp/sf-round-pow2`: dodawanie i odejmowanie
 zmiennoprzecinkowe liczb o odległych cechach. Sprawdzają, co dzieje się z bitami mniejszej liczby, które
@@ -29,19 +34,44 @@ do em400 w listopadzie 2026 razem z poprawkami jego arytmetyki, "by zgadzała si
 testów zmiennoprzecinkowych, które się tu wykonują, przechodzi. Nie sprawdzano tutaj, które z dwojga jest
 zgodne z prawdziwą maszyną, a procesor został taki, jak napisał go autor.
 
-### 79, których nie uruchomiono
+`mod/zc17-user`: program testowy ustawia wskaźnik stosu na 0x5D, więc drugi rozkaz EXL zapisuje cztery słowa
+zachowanego stanu na wektorze EXL pod adresem 0x60. em400 czyta wektor przed zapisem na stos, procesor
+odtworzony z bramek po zapisie, bierze nadpisany wektor i nigdy nie dochodzi do końca. To, czego test dotyczy
+(17-bitowe adresy bajtów w trybie użytkownika tylko przy BS = 0), daje w obu przebiegach oczekiwane wartości.
+
+### 23, których nie uruchomiono
 
 | Testy | Dlaczego |
 |---|---|
-| 35 | wymagają procesora peryferyjnego MULTIX albo dysku Winchester |
-| 14 | wymaga pamięci MEGA (niektóre także MX-16 albo testera wejścia-wyjścia) |
-| 8 | wymagają zmian procesora MX-16 |
-| 9 | wymaga testera wejścia-wyjścia z em400 |
+| 10 | wymaga testera wejścia-wyjścia z em400 (jeden z nich także pamięci MEGA) |
 | 6 | wymaga zegara czasu rzeczywistego w kanale znakowym |
 | 2 | są dla maszyny bez arytmometru zmiennoprzecinkowego |
 | 2 | wymagają innych opcji procesora (IN/OU niedozwolone dla użytkownika; bez zatrzymania przy braku pamięci) |
 | 2 | wymagają innego układu pamięci (jedna strona systemowa; bez pamięci użytkowej) |
 | 1 | wymaga polecenia emulatora (ręczne ustawienie przerwania) |
+
+Testy pamięci MEGA i MULTIX-a wykonują się na symulowanej maszynie z 4 modułami Elwro i 16 modułami MEGA,
+jak w konfiguracjach testowych em400; FPGA ma 2 i 2.
+
+## CROOK-5
+
+`sim/obj_mx/test_cpu` to maszyna taka jak w FPGA (50 MHz, 2 moduły Elwro i 2 moduły MEGA, MULTIX z czasem
+rozruchu skróconym z 0,7 s do 30 ms) z modelem obrazu dysku Winchester i terminalem, który pisze, gdy maszyna
+przez chwilę milczy. Uruchomioną jako MX-16 (IC = F000, PROM pamięci MEGA, zegar włączony) z obrazem dysku
+`crook5-p8f-1.1.1.img` z mera400.pl porównano z em400 1.0.1 z tym samym obrazem i tymi samymi odpowiedziami:
+
+| Wpisane | Wypisane przez oba |
+|---|---|
+| | `SET TIME ,PLEASE : ` |
+| `12 00` | `1992 JAN  1  ? ` |
+| Enter | `< INI-22F >`, `I'M CROOK-5 AND WHO ARE YOU ? ` |
+| `BOSS` | `OSL-45Q     (CROOK-5 MP8/15)` i znak zachęty `` ` `` |
+| `DIR` | znak zachęty `` ` `` |
+
+Oba odrzucają też `12.00.00`, `12:00:00`, `1200` i pusty wiersz jako godzinę i pytają ponownie. Znak wpisany
+0,1 s po znaku zachęty zginął w symulowanej maszynie (odpowiedzią było `WRONG COMMAND`); przy 0,4 s między
+znakami, jak w przebiegu em400, nie zginął. Niczego więcej w CROOK-5 nie próbowano: nie uruchamiano programów
+i nie zapisywano plików.
 
 ## Cała maszyna
 
@@ -55,9 +85,22 @@ zegara, podaje jej kody klawiszy PS/2 i zapisuje obraz. Sprawdzono w ten sposób
 - "Boot from floppy 0" z fabryczną dyskietką testową `tp-t8k.img`: 189 sektorów trafia do pamięci przez BIN,
   program startuje i wykonuje swoją pętlę testów.
 
-Nie sprawdzono: strony karty SD w obsłudze dyskietek (`rtl/floppy_sd.sv`) i ramy MiSTera, które działają tylko
-na prawdziwym sprzęcie; zapisu na dyskietki poza testami em400; dźwięku.
+Jako MX-16 (`-mx16 boot.rom obraz`), z czasem rozruchu MULTIX-a takim jak w FPGA: sekwencja pulpitu wpisuje
+adres PROM-u do IC, włącza zegar i startuje; CROOK-5 ładuje się z obrazu dysku Winchester; `12 00`, Enter
+i `BOSS` wpisane jako klawisze PS/2 po każdym pytaniu doprowadzają do znaku zachęty. Z włączonym echem lokalnym
+wpisany tekst jest na ekranie:
+
+![CROOK-5 na symulowanej maszynie](img/crook5.png)
+
+W pierwszej próbie klawisze były wpisane 1,5 s po starcie, zanim pojawiło się pierwsze pytanie, i ta odpowiedź
+zginęła.
+
+Nie sprawdzono: strony karty SD w obsłudze dyskietek (`rtl/floppy_sd.sv`) i dysku Winchester, ładowania
+`boot.rom` i ramy MiSTera, które działają tylko na prawdziwym sprzęcie; zapisu na dyskietki i na dysk
+Winchester poza testami em400; dźwięku.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. Liczby z ostatniej kompilacji są w opisie wydania.
+Quartus 17.0.2, DE10-Nano. Kompilacja z 2026-12-27: 11 390 ALM (27 %), 3 800 859 bitów pamięci blokowej
+(67 %), wymagania czasowe spełnione (najgorszy zapas setup +0,33 ns, hold +0,25 ns). Wersja z 3 modułami MEGA nie
+zmieściła się: 16-bitowe słowo zajmuje tylko 8 z 10 kbit bloku pamięci.

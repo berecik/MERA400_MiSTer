@@ -12,13 +12,18 @@ and memory must hold. `sim/run_tests.py` assembles each one with emas, runs it o
 (CPU, memory, character channel with a terminal and floppies) the way the em400 runner does (CLEAR, load at
 address 0, START), and checks the same conditions.
 
-Result on 2026-12-26: **292 passed, 4 failed, 79 not run.**
+Result on 2026-12-27: **347 passed, 5 failed, 23 not run.**
 
 Among those that pass are the manufacturer's own tests, disassembled by the em400 author: TP (processor), TPZ
-(processor with interrupts) and T8K (memory), the 4 tests of the UZ-DAT terminal controller and the 16 tests
-of the UZ-FX floppy controller.
+(processor with interrupts) and T8K (memory), the 4 tests of the UZ-DAT terminal controller, the 16 tests
+of the UZ-FX floppy controller, the 7 tests of MEGA memory that need no I/O tester, 9 of the 10 tests of the
+MX-16 processor changes and all 35 tests of MULTIX and the Winchester disk.
 
-### The 4 that fail
+The simulator is built with `--public-flat-rw`. Without it Verilator orders the feedback loops of the
+gate-level CPU differently, runs four times faster, and some floating-point tests then fail or do not settle,
+so that build is not used.
+
+### The 5 that fail
 
 `awp/af-align-round`, `awp/sf-align-round`, `awp/sf-borrow`, `awp/sf-round-pow2`: floating-point addition and
 subtraction of numbers whose exponents are far apart. They check what happens to the bits of the smaller number
@@ -28,19 +33,45 @@ the tests expect; the tests were added to em400 in November 2026 together with f
 match hardware". The other 64 floating-point tests that run here pass. Which of the two is right for the real
 machine has not been checked here, and the CPU was left as its author wrote it.
 
-### The 79 that were not run
+`mod/zc17-user`: the test program sets its stack pointer to 0x5D, so the second EXL instruction writes the
+four words of the saved state over the EXL vector at 0x60. em400 reads the vector before it writes the stack,
+the gate-level CPU reads it after, takes the overwritten vector and never reaches the end. The thing the test
+is about (17-bit byte addresses in user mode only with BS = 0) gives the expected values in both passes.
+
+### The 23 that were not run
 
 | Tests | Why |
 |---|---|
-| 35 | need the MULTIX peripheral processor or a Winchester disk |
-| 14 | need MEGA memory (some of them also MX-16 or the I/O tester) |
-| 8 | need the MX-16 processor changes |
-| 9 | need the I/O tester device of em400 |
+| 10 | need the I/O tester device of em400 (one of them with MEGA memory) |
 | 6 | need the real-time clock of the character channel |
 | 2 | are for a machine without the floating-point unit |
 | 2 | need other CPU options (IN/OU illegal for users; no stop on missing memory) |
 | 2 | need another memory layout (one system page; no user memory) |
 | 1 | needs an emulator command (set an interrupt by hand) |
+
+The MEGA and MULTIX tests run on a simulated machine with 4 Elwro and 16 MEGA modules, as the em400 test
+configurations have; the FPGA has 2 and 2.
+
+## CROOK-5
+
+`sim/obj_mx/test_cpu` is the machine as it is in the FPGA (50 MHz, 2 Elwro and 2 MEGA modules, MULTIX with
+its start-up delay shortened from 0.7 s to 30 ms) with a model of the Winchester image and a terminal that types after the
+machine has been quiet for a while. Started as an MX-16 (IC = F000, the MEGA PROM, timer on) with the disk
+image `crook5-p8f-1.1.1.img` of mera400.pl, it was compared with em400 1.0.1 running the same image and typing
+the same answers:
+
+| Typed | Printed by both |
+|---|---|
+| | `SET TIME ,PLEASE : ` |
+| `12 00` | `1992 JAN  1  ? ` |
+| Enter | `< INI-22F >`, `I'M CROOK-5 AND WHO ARE YOU ? ` |
+| `BOSS` | `OSL-45Q     (CROOK-5 MP8/15)` and the prompt `` ` `` |
+| `DIR` | the prompt `` ` `` |
+
+Both also refuse `12.00.00`, `12:00:00`, `1200` and an empty line as the time, and ask again. A character
+typed 0.1 s after the prompt was lost in the simulated machine (the answer was `WRONG COMMAND`); with 0.4 s
+between characters, as in the em400 run, it was not. Nothing more of CROOK-5 was tried: no programs were run
+and no files were written.
 
 ## The whole machine
 
@@ -54,9 +85,22 @@ feeds it PS/2 key codes and saves the picture. Checked this way:
 - "Boot from floppy 0" with the manufacturer's test floppy `tp-t8k.img`: 189 sectors go to memory through
   BIN, the program starts and runs its test loop.
 
-Not checked: the SD card side of the floppies (`rtl/floppy_sd.sv`) and the MiSTer frame, which only run on
-the real hardware; writing to floppies outside the em400 tests; sound.
+As an MX-16 (`-mx16 boot.rom image`), with the MULTIX start-up delay as in the FPGA: the panel sequence
+loads the PROM address into IC, switches the timer on and starts; CROOK-5 boots from the Winchester image;
+`12 00`, Enter and `BOSS` typed as PS/2 keys after each question bring the command prompt. With local echo on,
+the typed text is on the screen:
+
+![CROOK-5 on the simulated machine](img/crook5.png)
+
+In a first try the keys were typed 1.5 s after the start, before the first question was out, and that answer
+was lost.
+
+Not checked: the SD card side of the floppies (`rtl/floppy_sd.sv`) and of the Winchester disk, loading
+`boot.rom` and the MiSTer frame, which only run on the real hardware; writing to floppies and to the
+Winchester disk outside the em400 tests; sound.
 
 ## Quartus
 
-Quartus 17.0.2, DE10-Nano. The numbers of the last build are in the release notes.
+Quartus 17.0.2, DE10-Nano. Build of 2026-12-27: 11,390 ALMs (27 %), 3,800,859 block memory bits (67 %),
+timing met (worst setup slack +0.33 ns, hold +0.25 ns). A build with 3 MEGA modules did not fit: a 16-bit word
+uses only 8 of the 10 kbit of a memory block.

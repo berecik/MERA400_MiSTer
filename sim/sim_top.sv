@@ -6,6 +6,11 @@ module sim_top
 	input  [10:0] ps2_key,
 	input         load_begin, load_end, boot,
 	input  [16:0] ext_addr, input [15:0] ext_din, input ext_we,
+	input         local_echo,
+	input         mx16,           // MX-16: CPU changes, MEGA memory, MULTIX with the Winchester disk
+	input  [11:0] prom_addr, input [15:0] prom_din, input prom_we,
+	input         hd_ready, output [31:0] hd_lba, output hd_rd, hd_wr, input hd_ack,
+	input   [8:0] hd_buff_addr, input [7:0] hd_buff_dout, output [7:0] hd_buff_din, input hd_buff_wr,
 	input   [1:0] speed, colour,
 	input   [2:0] term_dev,
 	input   [7:0] mem_delay,
@@ -19,7 +24,14 @@ module sim_top
 	output  [7:0] tx_data, output tx_stb
 );
 	wire  [3:0] kb_fn, kb_rotary;
-	wire        kb_fn_v, kb_fn_trig, kb_keys_trig, kb_rotary_trig, kb_stb, focus, tx_done, bell;
+	wire        kb_fn_v, kb_fn_trig, kb_keys_trig, kb_rotary_trig, kb_stb, focus, tx_done, bell, t_stb, t_done;
+	wire  [7:0] t_data;
+	echo echo
+	(
+		.clk(clk), .reset(reset), .en(local_echo),
+		.m_data(tx_data), .m_stb(tx_stb), .m_done(tx_done), .k_data(kb_char), .k_stb(kb_stb),
+		.t_data(t_data), .t_stb(t_stb), .t_done(t_done)
+	);
 	wire [15:0] kb_keys;
 	wire  [7:0] kb_char;
 	wire [0:3]  rotary_pos;
@@ -29,7 +41,7 @@ module sim_top
 	wire [0:15] keys_pos;
 	panel_seq panel_seq
 	(
-		.clk(clk), .reset(reset), .load_begin(load_begin), .load_end(load_end), .autostart(1'b1), .clock_on(1'b0),
+		.clk(clk), .reset(reset), .load_begin(load_begin), .load_end(load_end), .autostart(1'b1), .clock_on(1'b0), .mx16(mx16),
 		.boot(boot), .boot_ic({6'b101000, 2'b00, 3'd2, 4'd15, 1'b0}), .stopped(stopped),
 		.kb_fn(kb_fn), .kb_fn_v(kb_fn_v), .kb_fn_trig(kb_fn_trig), .kb_keys(kb_keys), .kb_keys_trig(kb_keys_trig),
 		.kb_rotary(kb_rotary), .kb_rotary_trig(kb_rotary_trig),
@@ -53,11 +65,15 @@ module sim_top
 		.term_rx_data(kb_char), .term_rx_stb(kb_stb),
 		.s_rd(s_rd), .s_wr(s_wr), .s_prep(s_prep), .s_drive(s_drive), .s_lsn(s_lsn), .s_done(s_done), .s_err(s_err),
 		.b_addr(b_addr), .b_we(b_we), .b_wdata(b_wdata), .b_rdata(b_rdata), .motor(),
-		.ext_addr(ext_addr), .ext_din(ext_din), .ext_we(ext_we), .ext_dout()
+		.ext_addr({4'd0, ext_addr}), .ext_din(ext_din), .ext_we(ext_we), .ext_dout(),
+		.elwro_cnt(mx16 ? 3'd1 : 3'd2), .mega_en(mx16), .cpu_mod(mx16), .multix_en(mx16), .multix_fast(1'b0),
+		.prom_addr(prom_addr), .prom_din(prom_din), .prom_we(prom_we),
+		.hd_ready(hd_ready), .hd_line(5'd28), .hd_lba(hd_lba), .hd_rd(hd_rd), .hd_wr(hd_wr), .hd_ack(hd_ack),
+		.hd_buff_addr(hd_buff_addr), .hd_buff_dout(hd_buff_dout), .hd_buff_din(hd_buff_din), .hd_buff_wr(hd_buff_wr), .hd_busy()
 	);
 	terminal #(.CLK_HZ(50_000_000)) terminal
 	(
-		.clk(clk), .reset(reset), .tx_data(tx_data), .tx_stb(tx_stb), .tx_done(tx_done), .speed(speed), .bell(bell),
+		.clk(clk), .reset(reset), .tx_data(t_data), .tx_stb(t_stb), .tx_done(t_done), .speed(speed), .bell(bell),
 		.leds(leds), .keys(keys_pos), .indicators(indicators), .rotary(rotary_pos), .focus(focus),
 		.colour(colour), .ce_pix(ce_pix), .r(r), .g(g), .b(b), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank)
 	);

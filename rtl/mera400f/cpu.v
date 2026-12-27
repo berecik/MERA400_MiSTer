@@ -16,6 +16,7 @@ module cpu(
 	input wre, rsa, rsb, rsc,
 	input wic, wac, war, wir, wrs, wrz, wkb,
 	input zegar,
+	input mod_present,	// (MiSTer core) MX-16 changes fitted
 	// to control panel
 	output p0,
 	output [0:15] w,
@@ -589,6 +590,7 @@ pr #(
 	.dpn(dpn),
 	.dqb(dqb),
 	.q(q),
+	.sr_bs(sr_bs),
 	.zer(zer),
 	.ust_z(ust_z),
 	.ust_mc(ust_mc),
@@ -611,6 +613,27 @@ pr #(
 // -----------------------------------------------------------------------
 // --- P-P ---------------------------------------------------------------
 // -----------------------------------------------------------------------
+
+// MX-16 changes (MiSTer core; behaviour as in the em400 emulator):
+//  - CRON (073, A=5) in system mode switches them on, CLEAR and MCL switch them off;
+//  - byte addresses get a 17th bit: the carry of the last address addition
+//    (pre-modification or B-modification) becomes the top bit of the word address;
+//  - the timer reports interrupt 11, SINT/SIND set interrupt 5, and a channel interrupt
+//    also masks interrupts 5-11 (see pp.v).
+reg mod_active;
+reg zc17;
+wire sr_bs;
+wire cron = (ir[0:5] == 6'o73) & (ir[7:9] == 3'd5);
+always @ (posedge clk_sys, posedge clm) begin
+	if (clm) mod_active <= 1'b0;
+	else if (clo) mod_active <= 1'b0;
+	else if (mod_present & xi$ & cron & ~q) mod_active <= 1'b1;
+end
+always @ (posedge clk_sys) begin
+	if (p1 & strob1b) zc17 <= 1'b0;
+	else if (p4 & strob1b) zc17 <= carry;
+end
+wire eat0_mod = lrcb & zc17 & mod_active & ~(q & sr_bs);
 
 wire [0:9] rs;
 wire [0:15] bus_rz;
@@ -653,6 +676,9 @@ pp PP(
 	.rin(rin),
 	.zw(zw),
 	.zgpn(zgpn),
+	.mod_present(mod_present),
+	.mod_active(mod_active),
+	.ir13(ir[13]),
 	.rdt(rdt),
 	.dok(dok),
 	.irq(irq),
@@ -694,7 +720,7 @@ pa PA(
 	.j$(j$),
 	.exx(exx),
 	.wx(wx),
-	.eat0(eat0),
+	.eat0(eat0 | eat0_mod),
 	.axy(axy),
 	.at15(at15),
 	.exy(exy),

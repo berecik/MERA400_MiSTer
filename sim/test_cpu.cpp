@@ -14,7 +14,10 @@ static unsigned long long cycles;
 static FILE *term_out;
 static int tx_wait;
 static std::string term_in; static size_t in_pos; static int in_gap = 20000;
-static int char_ticks = 100;
+static int char_ticks = 100, in_gap0 = 3000; static bool nohlt, trace;
+// -type: text typed like a person would: each character after the terminal has been quiet for a while
+static FILE *iolog;
+static std::string typed; static size_t typed_pos; static long long last_out = -1, last_in; static int quiet_gap = 5000000;
 
 // floppy storage: 4 drives of 77 tracks x 26 sectors x 128 bytes
 static std::vector<unsigned char> disk[4];
@@ -55,14 +58,51 @@ static void floppy_make(const char *kind)
 	}
 }
 
+// Winchester disk of MULTIX: 615 cylinders x 4 heads x 16 sectors x 512 bytes, served the way
+// the MiSTer HPS serves an SD card image
+static std::vector<unsigned char> hd; static const char *hd_file; static bool hd_dirty;
+static int hd_state, hd_pos, hd_wait; static unsigned hd_lba; static bool hd_write;
+static void hd_tick()
+{
+	top->hd_buff_wr = 0;
+	switch (hd_state) {
+	case 0:
+		if (top->hd_rd || top->hd_wr) { hd_write = top->hd_wr; hd_lba = top->hd_lba; hd_state = 1; hd_wait = 20; }
+		break;
+	case 1:
+		if (!--hd_wait) { top->hd_ack = 1; hd_pos = 0; hd_state = 2; hd_wait = 2; }
+		break;
+	case 2: {
+		if (--hd_wait) break;
+		hd_wait = 2;
+		size_t o = (size_t)hd_lba * 512 + hd_pos;
+		if (hd_pos < 512) {
+			top->hd_buff_addr = hd_pos;
+			if (!hd_write) { top->hd_buff_dout = o < hd.size() ? hd[o] : 0; top->hd_buff_wr = 1; hd_pos++; }
+			else hd_state = 3;
+		} else { top->hd_ack = 0; hd_state = 0; }
+		break; }
+	case 3: {   // the byte at hd_buff_addr is on hd_buff_din now
+		size_t o = (size_t)hd_lba * 512 + hd_pos;
+		if (o < hd.size()) { hd[o] = top->hd_buff_din; hd_dirty = true; }
+		hd_pos++; hd_state = 2; hd_wait = 1;
+		break; }
+	}
+}
+
 static void tick()
 {
+	hd_tick();
 	floppy_before();
 	top->term_tx_done = 0; top->term_rx_stb = 0;
 	if (tx_wait && !--tx_wait) top->term_tx_done = 1;
-	if (in_pos < term_in.size() && !--in_gap) { top->term_rx_data = term_in[in_pos++]; top->term_rx_stb = 1; in_gap = 3000; }
+	if (in_pos < term_in.size() && !--in_gap) { top->term_rx_data = term_in[in_pos++]; top->term_rx_stb = 1; in_gap = in_gap0; }
+	if (typed_pos < typed.size() && last_out >= 0 && (long long)cycles - last_out > quiet_gap && (long long)cycles - last_in > quiet_gap) {
+		top->term_rx_data = typed[typed_pos++]; top->term_rx_stb = 1; last_in = cycles;
+		if (iolog) fprintf(iolog, "%llu key %02x\n", cycles, top->term_rx_data);
+	}
 	top->clk = 1; top->eval();
-	if (top->term_tx_stb) { if (term_out) { fputc(top->term_tx_data, term_out); fflush(term_out); } tx_wait = char_ticks; }
+	if (top->term_tx_stb) { last_out = cycles; if (iolog) fprintf(iolog, "%llu out %02x %c\n", cycles, top->term_tx_data, top->term_tx_data >= 32 && top->term_tx_data < 127 ? top->term_tx_data : '.'); if (term_out) { fputc(top->term_tx_data, term_out); fflush(term_out); } tx_wait = char_ticks; }
 	floppy_after();
 	top->clk = 0; top->eval();
 	cycles++;
@@ -76,7 +116,7 @@ static unsigned ir() { return R->mera400__DOT__CPU0__DOT__PD__DOT__REG_IR__DOT__
 int main(int argc, char **argv)
 {
 	if (argc < 2) return 2;
-	int delay = 0; bool clock = false; long keys = -1, ic = -1; long long max = 400000000; const char *dump = 0; int resume = 0;
+	int delay = 0, elwro = 1; bool mega = false, mod = false, multix = false, mxslow = false; int hdline = 28, termdev = 0; const char *prom = 0; bool clock = false; long keys = -1, ic = -1; long long max = 400000000; const char *dump = 0; int resume = 0;
 	for (int i = 2; i < argc; i++) {
 		if (!strcmp(argv[i], "-clock")) clock = true;
 		else if (!strcmp(argv[i], "-max")) max = atoll(argv[++i]);
@@ -85,25 +125,66 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-dump")) dump = argv[++i];
 		else if (!strcmp(argv[i], "-resume")) resume = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-floppy")) floppy_make(argv[++i]);
+		else if (!strcmp(argv[i], "-elwro")) elwro = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-mega")) mega = true;
+		else if (!strcmp(argv[i], "-mod")) mod = true;
+		else if (!strcmp(argv[i], "-prom")) prom = argv[++i];
+		else if (!strcmp(argv[i], "-multix")) multix = true;
+		else if (!strcmp(argv[i], "-mxslow")) mxslow = true;
+		else if (!strcmp(argv[i], "-termdev")) termdev = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-ingap")) in_gap = in_gap0 = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-nohlt")) nohlt = true;
+		else if (!strcmp(argv[i], "-type")) typed = argv[++i];
+		else if (!strcmp(argv[i], "-iolog")) iolog = fopen(argv[++i], "w");
+		else if (!strcmp(argv[i], "-quiet")) quiet_gap = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-trace")) trace = true;
+		else if (!strcmp(argv[i], "-hdline")) hdline = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "-winch")) {     // disk image; "-winch new" makes an empty one
+			hd_file = argv[++i];
+			hd.assign(615 * 4 * 16 * 512, 0);
+			if (!strcmp(hd_file, "fill")) {      // every sector from cylinder 1 on holds its number, then bytes 2, 3, ...
+				for (int n = 0; n < 614 * 64; n++) {
+					unsigned char *p = &hd[(64 + n) * 512];
+					p[0] = n >> 8; p[1] = n; for (int i = 2; i < 512; i++) p[i] = i;
+				}
+				hd_file = 0;
+			} else if (strcmp(hd_file, "new")) {
+				FILE *hf = fopen(hd_file, "rb"); if (!hf) { perror(hd_file); return 2; }
+				if (fread(hd.data(), 1, hd.size(), hf) != hd.size()) { fprintf(stderr, "%s: wrong size\n", hd_file); return 2; }
+				fclose(hf);
+			} else hd_file = 0;
+		}
 		else if (!strcmp(argv[i], "-delay")) delay = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-chartime")) char_ticks = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-keys")) keys = strtol(argv[++i], 0, 0);
 		else if (!strcmp(argv[i], "-ic")) ic = strtol(argv[++i], 0, 0);
 	}
 	top = new Vmera400;
-	top->mem_delay = delay; top->term_dev = 0; top->flop_dev = 2;
+	top->mem_delay = delay; top->term_dev = termdev; top->flop_dev = 2;
+	top->elwro_cnt = elwro; top->mega_en = mega; top->cpu_mod = mod;
+	top->multix_en = multix; top->multix_fast = !mxslow; top->hd_ready = !hd.empty(); top->hd_line = hdline;
+	if (prom) {
+		FILE *pf = fopen(prom, "rb"); if (!pf) { perror(prom); return 2; }
+		int h, l, pa = 0;
+		while (pa < 4096 && (h = fgetc(pf)) != EOF && (l = fgetc(pf)) != EOF) {
+			top->prom_addr = pa++; top->prom_din = h << 8 | l; top->prom_we = 1; tick();
+		}
+		top->prom_we = 0; fclose(pf);
+	}
 	run(100);
 	fn(2, 0);            // CLOCK off
 	fn(11, 1);           // CLEAR
 	run(600);
 
-	FILE *f = fopen(argv[1], "rb");
-	if (!f) { perror(argv[1]); return 2; }
-	int hi, lo, a = 0;
-	while ((hi = fgetc(f)) != EOF && (lo = fgetc(f)) != EOF) {
-		top->ext_addr = a++; top->ext_din = hi << 8 | lo; top->ext_we = 1; tick();
+	if (strcmp(argv[1], "-")) {      // "-": no program, e.g. to start from the MEGA PROM with -ic 0xf000
+		FILE *f = fopen(argv[1], "rb");
+		if (!f) { perror(argv[1]); return 2; }
+		int hi, lo, a = 0;
+		while ((hi = fgetc(f)) != EOF && (lo = fgetc(f)) != EOF) {
+			top->ext_addr = a++; top->ext_din = hi << 8 | lo; top->ext_we = 1; tick();
+		}
+		top->ext_we = 0; fclose(f);
 	}
-	top->ext_we = 0; fclose(f);
 	run(10);
 	if (ic >= 0) {       // register selector on IC, value on the keys, LOAD
 		top->rotary = 8; top->rotary_trig = 1; top->keys = ic; top->keys_trig = 1; tick(); top->rotary_trig = 0; top->keys_trig = 0; run(20);
@@ -118,6 +199,26 @@ int main(int argc, char **argv)
 	while ((long long)cycles < max) {
 		tick();
 		int wait = top->indicators & 2, runl = top->indicators & 4;   // indicators[0:9]: bit 8 = WAIT, 7 = RUN
+		if (trace) {             // one line for every instruction fetched
+			static unsigned last_ir = ~0u, last_ic = ~0u;
+			unsigned i = ir(), c = R->mera400__DOT__CPU0__DOT__PA__DOT__REG_IC__DOT__ic;
+			if (i != last_ir || c != last_ic) { fprintf(stderr, "%llu ic=%04x ir=%04x r1=%04x q=%d\n", cycles, c, i, (unsigned)R->mera400__DOT__CPU0__DOT__PR__DOT__USER_REGS__DOT__mem[1], (int)R->mera400__DOT__CPU0__DOT__q); last_ir = i; last_ic = c; }
+		}
+		if (trace) {             // and one for every memory cycle
+			static int was;
+			int now = (R->mera400__DOT__b_r || R->mera400__DOT__b_w) && R->mera400__DOT__m_ok;
+			if (now && !was) fprintf(stderr, "    %s %x:%04x = %04x\n", R->mera400__DOT__b_r ? "rd" : "wr", (unsigned)R->mera400__DOT__b_nb, (unsigned)R->mera400__DOT__b_ad, (unsigned)R->mera400__DOT__b_dt);
+			was = now;
+		}
+		if (iolog) {             // every I/O instruction: IN/OU, address, data, answer
+			static int was;
+			int s = R->mera400__DOT__b_s, f = R->mera400__DOT__b_f, ok = R->mera400__DOT__b_ok, en = R->mera400__DOT__b_en;
+			int now = (s || f) && (ok || en);
+			if (now && !was && !(R->mera400__DOT__b_ad & 1))
+				fprintf(iolog, "%llu %s %04x %04x %s\n", cycles, f ? "in" : "ou", (unsigned)R->mera400__DOT__b_ad, (unsigned)R->mera400__DOT__b_dt, ok ? "ok" : "en");
+			was = now;
+		}
+		if (nohlt) continue;       // run for -max cycles whatever the CPU does (an operating system idles in HLT)
 		if (!runl && !wait) {
 			if (++quiet > 2000) {
 				if (resume) { resume--; quiet = 0; fn(0, 0); fn(0, 1); continue; }
@@ -145,9 +246,27 @@ int main(int argc, char **argv)
 	printf("rz %u\n", (unsigned)R->mera400__DOT__CPU0__DOT__PP__DOT_____05Frz);
 	printf("mc %u\n", (unsigned)R->mera400__DOT__CPU0__DOT__PM__DOT__MC__DOT__mc);
 	if (dump) {
+		// every logical page (block << 4 | page): 1 byte "present", then its 4096 words if present
 		FILE *d = fopen(dump, "wb");
-		for (int i = 0; i < 16; i++) fputc(R->mera400__DOT__MEM__DOT__ral[i], d);
-		for (int i = 0; i < 65536; i++) { unsigned w = R->mera400__DOT__MEM__DOT__RAM__DOT__ram[i]; fputc(w >> 8, d); fputc(w & 255, d); }
+		const int es = (ELWRO_MODULES + 1) / 2, first = 16 - MEGA_MODULES;
+		for (int pg = 0; pg < 256; pg++) {
+			long base = -1; int kind = 0;           // 1 RAM, 2 PROM, 3 ones
+			for (int fr = 0; fr < 8 * ELWRO_MODULES && !kind; fr++)
+				if (R->mera400__DOT__MEM__DOT__ral[fr] == pg) { kind = 1; base = (long)fr << 12; }
+			if (!kind && mega) {
+				unsigned e = R->mera400__DOT__MEM__DOT__mmap[pg];
+				if (pg == 0x0f && !R->mera400__DOT__MEM__DOT__prom_hidden) kind = 2;
+				else if (R->mera400__DOT__MEM__DOT__alloc_done && (e & 0x100)) {
+					int m = e >> 4 & 15;
+					if (m >= first) { kind = 1; base = ((long)(es + m - first) << 16) | (e & 15) << 12; } else kind = 3;
+				}
+			}
+			fputc(kind ? 1 : 0, d);
+			if (kind) for (int i = 0; i < 4096; i++) {
+				unsigned w = kind == 1 ? R->mera400__DOT__MEM__DOT__RAM__DOT__ram[base + i] : kind == 2 ? R->mera400__DOT__MEM__DOT__prom[i] : 0xffff;
+				fputc(w >> 8, d); fputc(w & 255, d);
+			}
+		}
 		fclose(d);
 	}
 	return 0;

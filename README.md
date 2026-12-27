@@ -6,7 +6,8 @@ A core for the [MERA-400](https://mera400.pl), a Polish 16-bit minicomputer made
 The processor is [mera400f](https://github.com/jakubfi/mera400f) by Jakub Filipowicz, a signal-level
 reimplementation of the original CPU from its schematics. This project adds what a MiSTer needs around it:
 memory, a character channel with an operator terminal and 8" floppy drives, a picture of the control panel,
-and a keyboard.
+and a keyboard. As an MX-16 (the later version of the machine) it also has MEGA memory and a MULTIX
+peripheral processor with a Winchester disk, which is what the CROOK-5 operating system needs.
 
 ![The terminal and the control panel](docs/img/hello.png)
 
@@ -16,14 +17,16 @@ and a keyboard.
 
 | Part | State |
 |---|---|
-| CPU with floating-point unit (AWP) | 292 of the 296 em400 test programs that this machine can run pass in simulation, with the manufacturer's CPU tests TP, TPZ and T8K among them. The 4 that fail are rounding cases of floating-point add and subtract. 79 more need hardware that is not here ([details](docs/TESTS.md)). |
-| Memory | 64k words (two Elwro modules of 32k), page map set by the program |
+| CPU with floating-point unit (AWP) | 347 of the 352 em400 test programs that this machine can run pass in simulation, with the manufacturer's CPU tests TP, TPZ and T8K among them. 4 of the 5 that fail are rounding cases of floating-point add and subtract. 23 more need hardware that is not here ([details](docs/TESTS.md)). |
+| Memory | MERA-400: 64k words (two Elwro modules of 32k). MX-16: 32k words of Elwro and 128k words of MEGA (two modules) with its boot PROM. Page map set by the program. |
+| MX-16 processor changes | 17-bit byte addressing, timer on interrupt 11, switched on by the CRON instruction; 9 of the 10 em400 tests pass, the tenth relies on an order of memory accesses that the gate-level CPU does not have ([details](docs/TESTS.md)) |
+| MULTIX with a Winchester disk | a small RISC-V processor (PicoRV32) runs a program that does what the MULTIX of em400 does; all 35 em400 tests pass |
 | Character channel 15 | UZ-DAT terminal controller (device 4 or 0), UZ-FX controller with four SP45DE 8" floppy drives (device 2); all 20 em400 tests of them pass |
 | Terminal | 80x25 characters on HDMI/VGA, PC keyboard |
 | Control panel | lamps and keys on the screen, worked from the keyboard |
 | Booting | the manufacturer's test floppy (TP/T8K) boots in simulation |
 | Quartus build | compiles for the DE10-Nano, timing met |
-| CROOK-5 operating system | not yet: its disk image needs the MULTIX peripheral processor with a Winchester disk, which this core does not have |
+| CROOK-5 operating system | boots in simulation from the disk image of mera400.pl: time and date questions, login as BOSS, the command prompt. What it prints is the same as in em400. |
 
 ## Installation
 
@@ -57,16 +60,37 @@ a letter sends a control character, Delete sends DEL.
 
 Menu (F12):
 
+- **Machine**: MERA-400 or MX-16. Changing it restarts the machine. The MX-16 starts the program in the MEGA
+  PROM, which loads the operating system from the Winchester disk.
+- **Winchester (MX-16)**: a raw disk image of 20 152 320 bytes (615 cylinders, 4 heads, 16 sectors of
+  512 bytes), as em400 uses. Choosing an image restarts the MX-16.
+- **MEGA PROM (MX-16)**: loads another PROM file; `boot.rom` in `games/MERA400` is loaded at the start.
 - **Floppy 0-3**: raw images of 8" floppies, 256 256 bytes (77 tracks of 26 sectors of 128 bytes).
 - **Boot from floppy 0**: does what the operator did: CLEAR, the READ command of the floppy into IC, BIN,
   then IC = 0 and START.
 - **Load program**: a `.bin` file goes to memory from address 0 (two bytes a word, the high byte first: the
   "raw" output of the emas assembler) and is started.
+- **Local echo**: shows what you type. CROOK-5 needs it (it does not send typed characters back); programs
+  that echo by themselves, like `hello.bin`, do not.
 - **Terminal device**: 15:4 (as CROOK-5 and em400 have it) or 15:0 (as some small programs have it).
 - **Speed**: Fastest (about 5 times the original) or Original (close to the real machine: about 2.6 µs for a simple instruction).
 - **Timer after reset**, **Terminal speed**, **Screen colour**.
 
 `software/hello.bin` is a first program to try: it greets and echoes what you type.
+
+## CROOK-5
+
+1. `tools/get_sources.sh` makes `zrodla/boot.rom` (the MEGA PROM, taken from the em400 sources) and fetches
+   `crook5-p8f-1.1.1.img` from [mera400.pl](https://mera400.pl). Neither file is in this repository.
+2. Copy both to `games/MERA400` on the SD card.
+3. In the menu set **Machine: MX-16** and **Local echo: On**, and choose the image under
+   **Winchester (MX-16)**.
+4. CROOK-5 asks `SET TIME ,PLEASE :`. Answer with hours and minutes separated by a space, for example `12 00`,
+   then answer the date question with Enter (or a date in the form shown).
+5. At `I'M CROOK-5 AND WHO ARE YOU ?` type `BOSS` (or `LIBRAR`); there is no password.
+
+Type slowly at the questions: the system takes a character only when it is waiting for one. Changes are
+written to the image file.
 
 ## Programs
 
@@ -83,6 +107,8 @@ No MERA-400 software is in this repository, except the example in `software/`.
 |---|---|
 | `rtl/` | the core (SystemVerilog) |
 | `rtl/mera400f/` | the CPU by Jakub Filipowicz, with the [changes](rtl/mera400f/README.md) listed |
+| `rtl/picorv32/` | the PicoRV32 processor by Claire Wolf, unchanged, used inside MULTIX |
+| `firmware/` | the program of the MULTIX processor (C); `make -C firmware` builds it into `rtl/multix_fw*.hex` |
 | `sys/` | the MiSTer frame |
 | `sim/` | simulation in C++ (Verilator) and the test runner |
 | `software/` | example program |
@@ -94,7 +120,11 @@ No MERA-400 software is in this repository, except the example in `software/`.
 
 - `tools/compile.sh` compiles the core in Docker (image `theypsilon/quartus-lite-c5:17.0.2`) and leaves
   `build/MERA400_YYYYMMDD.rbf`.
-- `tools/get_sources.sh` fetches the em400 tests and builds the emas assembler.
+- `tools/get_sources.sh` fetches the em400 tests, builds the emas assembler, makes `zrodla/boot.rom` and
+  fetches the CROOK-5 disk image.
+- `make -C sim obj_mx/test_cpu`, then from the main folder
+  `sim/obj_mx/test_cpu - -ic 0xf000 -clock -elwro 1 -mega -mod -multix -prom zrodla/boot.rom -winch zrodla/images/crook/crook5-p8f-1.1.1.img -termdev 4 -nohlt -max 500000000 -quiet 20000000 -type $'12 00\r\rBOSS\r' -out out.txt`
+  boots CROOK-5 on the simulated MX-16 (about an hour) and writes what the terminal printed to `out.txt`.
 - `make -C sim obj_cpu/test_cpu && sim/run_tests.py` runs the em400 test programs on the simulated machine.
 - `make -C sim obj_sys/test_sys`, then from the main folder
   `sim/obj_sys/test_sys -bin software/hello.bin -ms 150 -type "Hello" -ms 30 -shot screen.ppm`
@@ -105,11 +135,12 @@ No MERA-400 software is in this repository, except the example in `software/`.
 
 ## Licence and credits
 
-GNU GPL version 2 or later for the files of this project; `rtl/mera400f/` is GPL version 2; the MiSTer frame
-in `sys/` has its own notices.
+GNU GPL version 2 or later for the files of this project; `rtl/mera400f/` is GPL version 2; `rtl/picorv32/`
+has the ISC licence; the MiSTer frame in `sys/` has its own notices.
 
 - CPU: [mera400f](https://github.com/jakubfi/mera400f), Jakub Filipowicz.
 - The I/O controllers follow the behaviour of the [em400](https://github.com/jakubfi/em400) emulator, also
   by Jakub Filipowicz, and are checked with its tests.
+- MULTIX processor: [PicoRV32](https://github.com/YosysHQ/picorv32), Claire Xenia Wolf.
 - Font: Terminus Font, SIL Open Font License 1.1.
 - MiSTer frame: the MiSTer project.

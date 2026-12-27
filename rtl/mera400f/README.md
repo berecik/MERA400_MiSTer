@@ -14,4 +14,16 @@ Changes made for this core (2026-12-26):
 - Signals assigned inside `always` blocks are declared `reg` (they were nets, which Quartus accepted in its
   SystemVerilog-2005 mode and Verilator refuses). The script `tools/fix_procwire.py` made these edits.
 
-The logic is unchanged.
+Up to here the logic is unchanged.
+
+Changes of 2026-12-27, the MX-16 processor modifications. They follow the behaviour of the
+[em400](https://github.com/jakubfi/em400) emulator, not a schematic, and do nothing while the new input
+`mod_present` of `cpu.v` is 0:
+
+- `cpu.v`: the modifications are switched on by the CRON instruction in system mode (register `mod_active`)
+  and off by CLEAR and MCL. Register `zc17` keeps the carry of the last address calculation (pre-modification
+  or B-modification); with the modifications on, it becomes the top bit of the word address of byte
+  instructions (17-bit byte addresses), except in user mode with the BS bit set.
+- `pp.v`: with the modifications on, the timer raises interrupt 11 instead of 5, and serving a channel
+  interrupt also masks the "extra" interrupt group (bit 4 of RM). New inputs `mod_present`, `mod_active`, `ir13`.
+- `pr.v`: new output `sr_bs` (the BS bit of the status register).

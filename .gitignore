@@ -9,3 +9,6 @@ build_id.v
 jtag.cdf
 __pycache__/
 *.bak
+firmware/*.o
+firmware/*.elf
+firmware/*.bin

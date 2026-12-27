@@ -1,6 +1,6 @@
 // MERA-400 for MiSTer: synchronous memory with two read-write ports on one clock (block RAM).
 // License: GPL-2.0 or later.
-module dpram #(parameter AW = 16, DW = 16)
+module dpram #(parameter AW = 16, DW = 16, NW = 1 << AW)
 (
 	input               clk,
 	input      [AW-1:0] a_addr,
@@ -13,7 +13,7 @@ module dpram #(parameter AW = 16, DW = 16)
 	output     [DW-1:0] b_dout
 );
 `ifdef VERILATOR
-	reg [DW-1:0] ram [0:(1<<AW)-1];
+	reg [DW-1:0] ram [0:NW-1];
 	reg [DW-1:0] qa, qb;
 	always @(posedge clk) begin
 		if (a_we) ram[a_addr] <= a_din;
@@ -26,7 +26,7 @@ module dpram #(parameter AW = 16, DW = 16)
 `else
 	altsyncram #(
 		.operation_mode("BIDIR_DUAL_PORT"), .intended_device_family("Cyclone V"), .lpm_type("altsyncram"),
-		.width_a(DW), .widthad_a(AW), .numwords_a(1 << AW), .width_b(DW), .widthad_b(AW), .numwords_b(1 << AW),
+		.width_a(DW), .widthad_a(AW), .numwords_a(NW), .width_b(DW), .widthad_b(AW), .numwords_b(NW),
 		.outdata_reg_a("UNREGISTERED"), .outdata_reg_b("UNREGISTERED"),
 		.address_reg_b("CLOCK0"), .indata_reg_b("CLOCK0"), .wrcontrol_wraddress_reg_b("CLOCK0"),
 		.clock_enable_input_a("BYPASS"), .clock_enable_input_b("BYPASS"),

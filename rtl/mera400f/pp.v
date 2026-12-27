@@ -14,6 +14,9 @@ module pp(
 	input rin,
 	input zw,
 	input zgpn,
+	input mod_present,	// (MiSTer core) MX-16 changes fitted
+	input mod_active,		// (MiSTer core) MX-16 changes switched on (CRON)
+	input ir13,
 	output przerw_z,
 	output irq,
 
@@ -67,6 +70,7 @@ module pp(
 	wire M104_12 = wx & sin & strob1;
 	wire soft_high = ir14 & M104_12;
 	wire soft_low = ir15 & M104_12;
+	wire soft_timer = mod_present & ir13 & M104_12;	// MX-16: SINT, SIND
 
 	// RZ input: async interrupt signals bus
 	wire [0:31] IRQ = {
@@ -75,13 +79,13 @@ module pp(
 		b_p0,			// 2 no memory
 		rz4,			// 3 other CPU, high priority
 		rpa,			// 4 interface power out
-		zegar,		// 5 timer
+		(zegar & ~mod_active) | soft_timer,		// 5 timer
 		xi,				// 6 illegal instruction
 		fi0,			// 7 div overflow (fixed point)
 		fi1,			// 8 floating point underflow
 		fi2,			// 9 floating point overflow
 		fi3,			// 10 div/0 or floating point error
-		1'b0,			// 11 unused
+		zegar & mod_active,	// 11 unused; MX-16: timer
 		zk[0:15],	// 12-27 channel interrupts
 		oprq,			// 28 operator request
 		rz29,			// 29 other CPU, low priority
@@ -137,7 +141,7 @@ module pp(
 		PRIO_OUT[2],
 		PRIO_OUT[3],
 		PRIO_OUT[4],
-		PRIO_OUT[11],
+		PRIO_OUT[11] | (mod_active & (|rp[12:27])),	// MX-16: a channel interrupt masks this level too
 		PRIO_OUT[13],
 		PRIO_OUT[15],
 		PRIO_OUT[21],
@@ -187,7 +191,7 @@ module pp(
 	endgenerate
 
 	assign irq = |sz; // Suma Zgłoszeń
-	assign przerw_z = zi[8] & ~zi[4];
+	assign przerw_z = zi[8] & ~PRIO_OUT[11];
 
 	wire int_chan = ~rdt[15] & zgpn; // channel interrupt for this CPU
 	wire int_cpu = rdt[15]; // interrupt from the other CPU

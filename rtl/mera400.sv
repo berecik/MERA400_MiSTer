@@ -3,8 +3,10 @@
 // License: GPL-2.0 or later.
 module mera400 #(
 	parameter CLK_HZ  = 50_000_000,
-	parameter MODULES = 2,             // memory modules of 32k words
+	parameter ELWRO_MODULES = 2,       // Elwro memory modules built in (32k words each)
+	parameter MEGA_MODULES  = 2,       // MEGA memory modules built in (64k words each)
 	parameter [3:0] CCHAR_CHAN = 4'd15,
+	parameter [3:0] MULTIX_CHAN = 4'd1,
 	parameter [7:0] TIMER_MS   = 8'd10
 )(
 	input         clk,
@@ -25,6 +27,26 @@ module mera400 #(
 	output        stopped,     // the CPU is in the STOP state
 
 	input   [7:0] mem_delay,
+	input   [2:0] elwro_cnt,   // Elwro memory modules switched on
+	input         mega_en,     // MEGA memory switched on
+	input         cpu_mod,     // MX-16 changes of the CPU present
+	input  [11:0] prom_addr,   // MEGA PROM contents
+	input  [15:0] prom_din,
+	input         prom_we,
+	input         multix_en,   // MULTIX peripheral processor present
+	input         multix_fast, // short MULTIX delays (for tests)
+
+	// Winchester disk image of MULTIX, 512-byte sectors (as the MiSTer SD card interface)
+	input         hd_ready,
+	input   [4:0] hd_line,     // MULTIX physical line of the drive
+	output [31:0] hd_lba,
+	output        hd_rd, hd_wr,
+	input         hd_ack,
+	input   [8:0] hd_buff_addr,
+	input   [7:0] hd_buff_dout,
+	output  [7:0] hd_buff_din,
+	input         hd_buff_wr,
+	output        hd_busy,
 	input   [2:0] term_dev,    // device numbers in the character channel
 	input   [2:0] flop_dev,
 
@@ -48,11 +70,20 @@ module mera400 #(
 	output        motor,
 
 	// memory access from outside (program loading)
-	input  [16:0] ext_addr,
+	input  [20:0] ext_addr,
 	input  [15:0] ext_din,
 	input         ext_we,
 	output [15:0] ext_dout
 );
+	// machine configuration, registered
+	reg       r_cpu_mod, r_mega_en, r_multix_en, r_multix_fast, r_hd_ready;
+	reg [2:0] r_elwro_cnt;
+	reg [4:0] r_hd_line;
+	always @(posedge clk) begin
+		r_cpu_mod <= cpu_mod; r_mega_en <= mega_en; r_multix_en <= multix_en; r_multix_fast <= multix_fast;
+		r_hd_ready <= hd_ready; r_elwro_cnt <= elwro_cnt; r_hd_line <= hd_line;
+	end
+
 	// ---- interface (active high, wired OR of all drivers) ---------------------
 	wire        c_dw, c_dr, c_ds, c_df, c_din, c_dok, c_dqb, c_dpn, c_dmcl;
 	wire [0:3]  c_dnb;
@@ -71,21 +102,28 @@ module mera400 #(
 	wire        off, pon, pout, clo, clm;
 
 	wire        b_cl  = dcl | c_dmcl | m_hold;
-	wire        b_w   = c_dw, b_r = c_dr, b_s = c_ds, b_f = c_df;
-	wire        b_in  = c_din | io_din;
-	wire        b_ok  = c_dok | m_ok | io_dok;
-	wire        b_en  = io_den;
-	wire [0:3]  b_nb  = c_dnb;
-	wire [0:15] b_ad  = c_dad;
-	wire [0:15] b_dt  = c_ddt | m_ddt | io_ddt | io_ddt_int;
+	// MULTIX: slave answers, and its own cycles as a master (memory access, interrupt report)
+	wire        x_dok, x_den, x_din, x_dr, x_dw, x_zg;
+	wire [0:3]  x_dnb;
+	wire [0:15] x_ddt, x_dad, x_ddt_m;
+	reg         x_zw;
 
-	// interface reservation: the CPU first, then the channel
+	wire        b_w   = c_dw | x_dw, b_r = c_dr | x_dr, b_s = c_ds, b_f = c_df;
+	wire        b_in  = c_din | io_din | x_din;
+	wire        b_ok  = c_dok | m_ok | io_dok | x_dok;
+	wire        b_en  = io_den | x_den;
+	wire [0:3]  b_nb  = c_dnb | x_dnb;
+	wire [0:15] b_ad  = c_dad | x_dad;
+	wire [0:15] b_dt  = c_ddt | m_ddt | io_ddt | io_ddt_int | x_ddt | x_ddt_m;
+
+	// interface reservation: the CPU first, then the character channel, then MULTIX
 	always @(posedge clk) begin
-		if (c_zg & ~io_zw) c_zw <= 1;
-		else begin
-			c_zw <= 0;
-			if (io_zg & ~c_zw) io_zw <= 1; else io_zw <= 0;
-		end
+		if (c_zw)       begin if (~c_zg)  c_zw  <= 0; end
+		else if (io_zw) begin if (~io_zg) io_zw <= 0; end
+		else if (x_zw)  begin if (~x_zg)  x_zw  <= 0; end
+		else if (c_zg)  c_zw  <= 1;
+		else if (io_zg) io_zw <= 1;
+		else if (x_zg)  x_zw  <= 1;
 	end
 
 	// ---- CPU -------------------------------------------------------------------
@@ -105,11 +143,11 @@ module mera400 #(
 		.oprq(oprq), .stop(stop), .start(start), .work(work), .mode(mode), .step(step), .stop_n(stop_n), .cycle(cycle),
 		.wre(wre), .rsa(rsa), .rsb(rsb), .rsc(rsc),
 		.wic(wic), .wac(wac), .war(war), .wir(wir), .wrs(wrs), .wrz(wrz), .wkb(wkb),
-		.zegar(zegar),
+		.zegar(zegar), .mod_present(r_cpu_mod),
 		.p0(p0), .w(leds), .hlt_n(hlt_n), .p(p), .run(run), ._wait(_wait), .irq(irq), .q(q), .mc_0(mc_0), .awaria(awaria),
 		.dmcl(c_dmcl), .dw(c_dw), .dr(c_dr), .ds(c_ds), .df(c_df), .din(c_din), .dok(c_dok),
 		.dqb(c_dqb), .dpn(c_dpn), .dnb(c_dnb), .dad(c_dad), .ddt(c_ddt),
-		.rpa(1'b0), .rin(io_din), .rok(m_ok | io_dok), .ren(b_en), .rpe(1'b0), .rpn(1'b0), .rdt(m_ddt | io_ddt | io_ddt_int),
+		.rpa(1'b0), .rin(io_din | x_din), .rok(m_ok | io_dok | x_dok), .ren(b_en), .rpe(1'b0), .rpn(1'b0), .rdt(m_ddt | io_ddt | io_ddt_int | x_ddt | x_ddt_m),
 		.zg(c_zg), .zw(c_zw), .zz()
 	);
 
@@ -132,12 +170,25 @@ module mera400 #(
 	puks PUKS(.clk_sys(clk), .rcl(b_cl), .dcl(dcl), .off(off), .pout(pout), .pon(pon), .clo(clo), .clm(clm));
 
 	// ---- memory ----------------------------------------------------------------------
-	mem #(.MODULES(MODULES)) MEM
+	mem #(.ELWRO_MODULES(ELWRO_MODULES), .MEGA_MODULES(MEGA_MODULES)) MEM
 	(
-		.clk(clk), .reset(dcl | c_dmcl), .reset_hold(m_hold),
-		.nb(b_nb), .ad(b_ad), .rdt(c_ddt), .ddt(m_ddt), .w(b_w), .r(b_r), .s(b_s), .ok(m_ok),
+		.clk(clk), .reset(dcl | c_dmcl), .clear_key(dcl), .reset_hold(m_hold),
+		.elwro_cnt(r_elwro_cnt), .mega_en(r_mega_en), .prom_addr(prom_addr), .prom_din(prom_din), .prom_we(prom_we),
+		.nb(b_nb), .ad(b_ad), .rdt(c_ddt | x_ddt_m), .ddt(m_ddt), .w(b_w), .r(b_r), .s(b_s), .ok(m_ok),
 		.delay(mem_delay),
 		.b_addr(ext_addr), .b_din(ext_din), .b_we(ext_we), .b_dout(ext_dout)
+	);
+
+	// ---- MULTIX ------------------------------------------------------------------------------
+	multix #(.CHAN(MULTIX_CHAN), .CLK_HZ(CLK_HZ)) MULTIX
+	(
+		.clk(clk), .reset(b_cl), .present(r_multix_en), .fast(r_multix_fast),
+		.rs(c_ds), .rf(c_df), .rad(c_dad), .rdt(c_ddt), .dok(x_dok), .den(x_den), .ddt(x_ddt),
+		.zg(x_zg), .zw(x_zw), .din(x_din), .dr(x_dr), .dw(x_dw), .dnb(x_dnb), .dad(x_dad), .ddt_m(x_ddt_m),
+		.rok(c_dok | m_ok), .mdt(m_ddt),
+		.hd_ready(r_hd_ready), .hd_line(r_hd_line), .hd_lba(hd_lba), .hd_rd(hd_rd), .hd_wr(hd_wr), .hd_ack(hd_ack),
+		.hd_buff_addr(hd_buff_addr), .hd_buff_dout(hd_buff_dout), .hd_buff_din(hd_buff_din), .hd_buff_wr(hd_buff_wr),
+		.busy(hd_busy)
 	);
 
 	// ---- character channel -------------------------------------------------------------

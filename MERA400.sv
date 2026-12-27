@@ -12,13 +12,17 @@ assign {SDRAM_DQ, SDRAM_A, SDRAM_BA, SDRAM_CLK, SDRAM_CKE, SDRAM_DQML, SDRAM_DQM
 assign {DDRAM_CLK, DDRAM_BURSTCNT, DDRAM_ADDR, DDRAM_DIN, DDRAM_BE, DDRAM_RD, DDRAM_WE} = '0;
 assign {VGA_F1, VGA_SCALER, VGA_DISABLE, HDMI_FREEZE, HDMI_BLACKOUT, HDMI_BOB_DEINT} = '0;
 assign {LED_POWER, BUTTONS} = '0;
-assign LED_DISK = {1'b1, fd_busy};
+assign LED_DISK = {1'b1, fd_busy | hd_busy};
 assign LED_USER = indicators[2];      // RUN
 assign VGA_SL = 0;
 
 `include "build_id.v"
 localparam CONF_STR = {
 	"MERA400;;",
+	"-;",
+	"O[11],Machine,MERA-400,MX-16;",
+	"S4,IMG,Winchester (MX-16);",
+	"F2,ROM,MEGA PROM (MX-16);",
 	"-;",
 	"S0,IMG,Floppy 0;",
 	"S1,IMG,Floppy 1;",
@@ -29,6 +33,7 @@ localparam CONF_STR = {
 	"F1,BIN,Load program;",
 	"O[7],Start loaded program,Yes,No;",
 	"O[8],Terminal device,15:4,15:0;",
+	"O[12],Local echo,Off,On;",
 	"O[10],Timer after reset,Off,On;",
 	"-;",
 	"O[2:1],Terminal speed,9600 baud,2400 baud,300 baud,Fastest;",
@@ -49,21 +54,22 @@ wire  [15:0] ioctl_index;
 wire  [26:0] ioctl_addr;
 wire   [7:0] ioctl_dout;
 
-wire   [3:0] img_mounted, sd_rd, sd_wr, sd_ack;
+wire   [4:0] img_mounted, sd_rd, sd_wr, sd_ack;
 wire         img_readonly, sd_buff_wr, fd_busy;
 wire  [63:0] img_size;
-wire  [31:0] sd_lba;
+wire  [31:0] sd_lba, hd_lba;
 wire  [13:0] sd_buff_addr;
-wire   [7:0] sd_buff_dout, sd_buff_din;
+wire   [7:0] sd_buff_dout, sd_buff_din, hd_buff_din;
+wire         hd_busy;
 
-hps_io #(.CONF_STR(CONF_STR), .VDNUM(4)) hps_io
+hps_io #(.CONF_STR(CONF_STR), .VDNUM(5)) hps_io
 (
 	.clk_sys(clk_sys), .HPS_BUS(HPS_BUS), .EXT_BUS(), .gamma_bus(gamma_bus),
 	.forced_scandoubler(forced_scandoubler), .buttons(buttons), .status(status), .status_menumask(16'd0),
 	.ioctl_download(ioctl_download), .ioctl_wr(ioctl_wr), .ioctl_index(ioctl_index), .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout), .ioctl_wait(1'b0),
 	.img_mounted(img_mounted), .img_readonly(img_readonly), .img_size(img_size),
-	.sd_lba('{sd_lba, sd_lba, sd_lba, sd_lba}), .sd_blk_cnt('{6'd0, 6'd0, 6'd0, 6'd0}), .sd_rd(sd_rd), .sd_wr(sd_wr), .sd_ack(sd_ack),
-	.sd_buff_addr(sd_buff_addr), .sd_buff_dout(sd_buff_dout), .sd_buff_din('{sd_buff_din, sd_buff_din, sd_buff_din, sd_buff_din}), .sd_buff_wr(sd_buff_wr),
+	.sd_lba('{sd_lba, sd_lba, sd_lba, sd_lba, hd_lba}), .sd_blk_cnt('{6'd0, 6'd0, 6'd0, 6'd0, 6'd0}), .sd_rd(sd_rd), .sd_wr(sd_wr), .sd_ack(sd_ack),
+	.sd_buff_addr(sd_buff_addr), .sd_buff_dout(sd_buff_dout), .sd_buff_din('{sd_buff_din, sd_buff_din, sd_buff_din, sd_buff_din, hd_buff_din}), .sd_buff_wr(sd_buff_wr),
 	.ps2_key(ps2_key)
 );
 
@@ -79,26 +85,51 @@ floppy_sd floppy_sd
 	.clk(clk_sys),
 	.s_rd(s_rd), .s_wr(s_wr), .s_prep(s_prep), .s_drive(s_drive), .s_lsn(s_lsn), .s_done(s_done), .s_err(s_err),
 	.b_addr(b_addr), .b_we(b_we), .b_wdata(b_wdata), .b_rdata(b_rdata),
-	.img_mounted(img_mounted), .img_readonly(img_readonly), .img_size(img_size),
-	.sd_lba(sd_lba), .sd_rd(sd_rd), .sd_wr(sd_wr), .sd_ack(sd_ack),
+	.img_mounted(img_mounted[3:0]), .img_readonly(img_readonly), .img_size(img_size),
+	.sd_lba(sd_lba), .sd_rd(sd_rd[3:0]), .sd_wr(sd_wr[3:0]), .sd_ack(sd_ack[3:0]),
 	.sd_buff_addr(sd_buff_addr[8:0]), .sd_buff_dout(sd_buff_dout), .sd_buff_din(sd_buff_din), .sd_buff_wr(sd_buff_wr),
 	.busy(fd_busy)
 );
 
 pll pll(.refclk(CLK_50M), .rst(1'b0), .outclk_0(clk_sys), .locked(pll_locked));  // 50 MHz
 
+// machine: MERA-400 (2 Elwro memory modules) or MX-16 (CPU changes, 1 Elwro and 3 MEGA memory
+// modules, MULTIX with a Winchester disk); changing it restarts the machine
+wire mx16 = status[11];
+wire prom_loading = ioctl_download && (ioctl_index[5:0] == 0 || ioctl_index[5:0] == 2);
+reg  old_mx16;
+reg  [15:0] mx_rst = 0;
+always @(posedge clk_sys) begin
+	old_mx16 <= mx16;
+	// the MX-16 starts again when its PROM has been loaded or a disk image has been chosen
+	if (old_mx16 != mx16 || (mx16 && (prom_loading || img_mounted[4]))) mx_rst <= 16'hffff;
+	else if (mx_rst != 0) mx_rst <= mx_rst - 1'd1;
+end
+
 reg reset = 1;
-always @(posedge clk_sys) reset <= RESET | status[0] | buttons[1] | ~pll_locked;
+always @(posedge clk_sys) reset <= RESET | status[0] | buttons[1] | ~pll_locked | (mx_rst != 0);
+
+// Winchester image: 615 cylinders x 4 heads x 16 sectors x 512 bytes
+reg hd_ready = 0;
+always @(posedge clk_sys) if (img_mounted[4]) hd_ready <= img_size >= 64'd20152320;
+
+// MEGA PROM (boot.rom, or chosen in the menu): 4096 words, the high byte first
+reg [15:0] prom_din; reg [11:0] prom_addr; reg prom_we;
 
 // ---- program file -> memory, from address 0; a word is two bytes, the high one first ------
 wire loading = ioctl_download && ioctl_index[5:0] == 1;
 reg [7:0] hi_byte;
-reg [15:0] ext_din; reg [16:0] ext_addr; reg ext_we;
+reg [15:0] ext_din; reg [20:0] ext_addr; reg ext_we;
 always @(posedge clk_sys) begin
 	ext_we <= 0;
 	if (loading & ioctl_wr) begin
 		if (!ioctl_addr[0]) hi_byte <= ioctl_dout;
-		else begin ext_din <= {hi_byte, ioctl_dout}; ext_addr <= ioctl_addr[17:1]; ext_we <= !ioctl_addr[26:17]; end
+		else begin ext_din <= {hi_byte, ioctl_dout}; ext_addr <= {4'd0, ioctl_addr[17:1]}; ext_we <= !ioctl_addr[26:17]; end
+	end
+	prom_we <= 0;
+	if (prom_loading & ioctl_wr) begin
+		if (!ioctl_addr[0]) hi_byte <= ioctl_dout;
+		else begin prom_din <= {hi_byte, ioctl_dout}; prom_addr <= ioctl_addr[12:1]; prom_we <= !ioctl_addr[26:13]; end
 	end
 end
 
@@ -119,7 +150,7 @@ wire [2:0] flop_dev = 3'd2;
 panel_seq panel_seq
 (
 	.clk(clk_sys), .reset(reset),
-	.load_begin(~old_loading & loading), .load_end(old_loading & ~loading), .autostart(~status[7]), .clock_on(status[10]),
+	.load_begin(~old_loading & loading), .load_end(old_loading & ~loading), .autostart(~status[7]), .clock_on(status[10]), .mx16(mx16),
 	.boot(~old_boot & status[9]), .boot_ic({6'b101000, 2'b00, flop_dev, 4'd15, 1'b0}), .stopped(stopped),
 	.kb_fn(kb_fn), .kb_fn_v(kb_fn_v), .kb_fn_trig(kb_fn_trig), .kb_keys(kb_keys), .kb_keys_trig(kb_keys_trig),
 	.kb_rotary(kb_rotary), .kb_rotary_trig(kb_rotary_trig),
@@ -131,7 +162,14 @@ wire [0:15] leds;
 wire [0:9]  indicators;
 wire [0:3]  rotary_pos;
 wire  [7:0] tx_data;
-wire        tx_stb, tx_done;
+wire        tx_stb, tx_done, t_stb, t_done;
+wire  [7:0] t_data;
+echo echo
+(
+	.clk(clk_sys), .reset(reset), .en(status[12]),
+	.m_data(tx_data), .m_stb(tx_stb), .m_done(tx_done), .k_data(kb_char), .k_stb(kb_stb),
+	.t_data(t_data), .t_stb(t_stb), .t_done(t_done)
+);
 
 keyboard keyboard
 (
@@ -149,6 +187,11 @@ mera400 #(.CLK_HZ(50_000_000)) mera400
 	.rotary(rotary), .rotary_trig(rotary_trig),
 	.leds(leds), .indicators(indicators), .rotary_pos(rotary_pos), .keys_pos(keys_pos), .stopped(stopped),
 	.mem_delay(status[5] ? 8'd105 : 8'd0), .term_dev(term_dev), .flop_dev(flop_dev),
+	.elwro_cnt(mx16 ? 3'd1 : 3'd2), .mega_en(mx16), .cpu_mod(mx16), .multix_en(mx16), .multix_fast(1'b0),
+	.prom_addr(prom_addr), .prom_din(prom_din), .prom_we(prom_we),
+	.hd_ready(hd_ready), .hd_line(5'd28), .hd_lba(hd_lba), .hd_rd(sd_rd[4]), .hd_wr(sd_wr[4]), .hd_ack(sd_ack[4]),
+	.hd_buff_addr(sd_buff_addr[8:0]), .hd_buff_dout(sd_buff_dout), .hd_buff_din(hd_buff_din), .hd_buff_wr(sd_buff_wr),
+	.hd_busy(hd_busy),
 	.s_rd(s_rd), .s_wr(s_wr), .s_prep(s_prep), .s_drive(s_drive), .s_lsn(s_lsn), .s_done(s_done), .s_err(s_err),
 	.b_addr(b_addr), .b_we(b_we), .b_wdata(b_wdata), .b_rdata(b_rdata), .motor(),
 	.term_tx_data(tx_data), .term_tx_stb(tx_stb), .term_tx_done(tx_done),
@@ -161,7 +204,7 @@ wire hblank, vblank, hsync, vsync, ce_pix, bell;
 terminal #(.CLK_HZ(50_000_000)) terminal
 (
 	.clk(clk_sys), .reset(reset),
-	.tx_data(tx_data), .tx_stb(tx_stb), .tx_done(tx_done), .speed(status[2:1]), .bell(bell),
+	.tx_data(t_data), .tx_stb(t_stb), .tx_done(t_done), .speed(status[2:1]), .bell(bell),
 	.leds(leds), .keys(keys_pos), .indicators(indicators), .rotary(rotary_pos), .focus(focus),
 	.colour(status[4:3]), .ce_pix(ce_pix), .r(r), .g(g), .b(b),
 	.hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank)

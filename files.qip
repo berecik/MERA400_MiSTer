@@ -62,8 +62,11 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/uzdat.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/uzfx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/floppy_sd.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/panel_seq.sv
+set_global_assignment -name VERILOG_FILE rtl/picorv32/picorv32.v
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/multix.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mera400.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/terminal.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/echo.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/keyboard.sv
 set_global_assignment -name SDC_FILE MERA400.sdc
 set_global_assignment -name SYSTEMVERILOG_FILE MERA400.sv

@@ -9,6 +9,7 @@ module panel_seq
 	input             load_end,       // one clock: done
 	input             autostart,      // START after load_end
 	input             clock_on,       // timer interrupts on after a reset
+	input             mx16,           // MX-16: after a reset start the program in the MEGA PROM (IC = F000), timer on
 	input             boot,           // one clock: boot from the device whose READ command is boot_ic
 	input      [15:0] boot_ic,
 	input             stopped,        // CPU is in the STOP state
@@ -24,7 +25,7 @@ module panel_seq
 	output reg  [3:0] rotary, output reg rotary_trig,
 	output reg        work            // position of the START key
 );
-	localparam P_IDLE = 5'd0, P_RESET = 5'd1, P_LOAD = 5'd5, P_START = 5'd8, P_BOOT = 5'd10;
+	localparam P_IDLE = 5'd0, P_RESET = 5'd1, P_LOAD = 5'd5, P_START = 5'd8, P_BOOT = 5'd10, P_MX16 = 5'd22;
 	reg  [4:0] pc = P_RESET;
 	reg [11:0] gap;
 	reg [26:0] timeout;
@@ -59,8 +60,8 @@ module panel_seq
 			// after reset
 			5'd1: press(4'd0, 1'b0);      // STOP
 			5'd2: press(4'd11, 1'b1);     // CLEAR
-			5'd3: press(4'd2, clock_on);  // CLOCK
-			5'd4: pc <= P_IDLE;
+			5'd3: press(4'd2, clock_on | mx16);  // CLOCK
+			5'd4: pc <= mx16 ? P_MX16 : P_IDLE;
 			// before loading a program
 			5'd5: press(4'd0, 1'b0);
 			5'd6: press(4'd11, 1'b1);
@@ -80,6 +81,11 @@ module panel_seq
 			5'd18: begin keys <= 16'd0; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
 			5'd19: press(4'd8, 1'b1);     // LOAD: IC = 0, where the loaded program starts
 			5'd20: press(4'd0, 1'b1);     // START
+			// MX-16 power-on: IC := F000 (MEGA PROM), START
+			5'd22: begin rotary <= 4'd8; rotary_trig <= 1; keys <= 16'hf000; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
+			5'd23: press(4'd8, 1'b1);     // LOAD
+			5'd24: begin keys <= 16'd0; keys_trig <= 1; gap <= 12'hfff; pc <= pc + 1'd1; end
+			5'd25: press(4'd0, 1'b1);     // START
 			default: pc <= P_IDLE;
 		endcase
 
